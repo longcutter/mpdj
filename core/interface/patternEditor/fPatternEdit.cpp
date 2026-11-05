@@ -1737,6 +1737,7 @@ void cPatternEditor::changneFillDataByPad(uint8_t pad)
             if (editParam == EditNote)
             {
                 bool isBeatSlice =
+                  mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
                   mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
                   playModeBeatSlice;
 
@@ -1767,6 +1768,7 @@ void cPatternEditor::changneFillDataByPad(uint8_t pad)
             if (editParam == EditNote)
             {
                 bool isBeatSlice =
+                  mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
                   mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
                   playModeBeatSlice;
 
@@ -4628,7 +4630,8 @@ static void functMiniMiddle(uint8_t state)
         case cPatternEditor::EditNote: // nuta
         {
             // xxx niedorobione
-            bool isBeatSlice = mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
+            bool isBeatSlice = mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
+                               mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
                                playModeBeatSlice;
             uint8_t noteFromPad = isBeatSlice
                                     ? /*padToBeatNoteConverter.getNoteFromPad(pad)*/ mtProject
@@ -4804,6 +4807,7 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
         sendSelection();
 
         bool isBeatSlice =
+          mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
           mtProject.instrument[mtProject.values.lastUsedInstrument].playMode == playModeBeatSlice;
 
         uint8_t noteToPlay = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
@@ -4851,6 +4855,7 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
             case cPatternEditor::EditNote: // nuta
             {
                 bool isBeatSlice =
+                  mtProject.values.lastUsedInstrument < kSampleInstrumentsCount &&
                   mtProject.instrument[mtProject.values.lastUsedInstrument].playMode ==
                   playModeBeatSlice;
                 uint8_t noteFromPad = mtPadBoard.getNoteFromPad(pad, isBeatSlice);
