@@ -3,6 +3,7 @@
 
 #include "core/interface.h"
 #include "fileManager.h"
+#include "mpdjGenPreview.h"
 #include "mpdjPads.h"
 #include "mpdjPrograms.h"
 #include "mtSequencer.h"
@@ -25,8 +26,10 @@ const char* const kListNames[cTuring::ParamCount] = { "Track",   "Program",  "Le
 const char* const kModeNames[cTuring::ModeCount] = { "Notes + hits", "Hits only (C5)", "Notes only" };
 const char* const kModeShort[cTuring::ModeCount] = { "Both", "Hits", "Notes" };
 
-// 8 labels for 10 settings: 1-8, or 3-10 while Mode / Velocity is selected
-int labelBase(int param) { return param >= 8 ? cTuring::ParamCount - 8 : 0; }
+// 7 labels for 10 settings (button 8 = Write, MVP item 5): 1-7, or 4-10 while
+// Low note .. Velocity is selected
+constexpr int kSettingLabels = 7;
+int labelBase(int param) { return param >= kSettingLabels ? cTuring::ParamCount - kSettingLabels : 0; }
 
 // small, seeded PRNG: the same seed and settings always write the same rows
 uint32_t nextRand(uint32_t& s)
@@ -50,7 +53,9 @@ void functActionButton(uint8_t button, uint8_t state)
     if (state != buttonPress)
         return;
     int b = button - interfaceButton0;
-    if (b >= 0 && b < 8)
+    if (b == kSettingLabels)
+        TU->toggleWrite();
+    else if (b >= 0 && b < kSettingLabels)
         TU->selectParam(labelBase(TU->selectedParam()) + b);
 }
 void functPlayAction()
@@ -104,24 +109,17 @@ void cTuring::newSeed(uint32_t s)
     reg = (uint16_t)nextRand(r);
 }
 
-void cTuring::write()
+void cTuring::fill(Sequencer::strPattern::strTrack::strStep* steps, int rows)
 {
-    Sequencer::strPattern* pt = sequencer.getPatternToUI();
-    int rows = pt->track[0].length + 1;
     int16_t notes[Sequencer::MAXSTEP + 1];
     int8_t vels[Sequencer::MAXSTEP + 1];
     generate(reg, length, change, density, low, range, seed, rows, notes, vels);
     int16_t pitches[Sequencer::MAXSTEP + 1]; // Notes only: every row's pitch, gated or not
     if (mode == ModeNotes)
         generate(reg, length, change, 100, low, range, seed, rows, pitches);
-    if (!undoStored)
-    {
-        newFileManager.storePatternUndoRevision();
-        undoStored = true;
-    }
     for (int r = 0; r < rows; r++)
     {
-        auto& s = pt->track[track].step[r];
+        auto& s = steps[r];
         if (mode == ModeNotes)
         {
             // re-pitch the hits already there (any program), leave the rest alone; a row
@@ -152,7 +150,51 @@ void cTuring::write()
         }
         s.micromove = -1;
     }
+}
+
+void cTuring::write()
+{
+    Sequencer::strPattern* pt = sequencer.getPatternToUI();
+    int rows = pt->track[0].length + 1;
+    if (!undoStored)
+    {
+        newFileManager.storePatternUndoRevision();
+        undoStored = true;
+    }
+    fill(pt->track[track].step, rows);
     newFileManager.setActualPatternStructChanged();
+}
+
+void cTuring::preview()
+{
+    static Sequencer::strPattern::strTrack::strStep steps[Sequencer::MAXSTEP + 1];
+    Sequencer::strPattern* pt = sequencer.getPatternToUI();
+    int rows = pt->track[0].length + 1;
+    memcpy(steps, pt->track[track].step, sizeof steps);
+    fill(steps, rows);
+    mpdjPreviewSet(track, steps);
+}
+
+void cTuring::apply()
+{
+    if (writeOn)
+        write();
+    else
+        preview();
+}
+
+void cTuring::setWrite(bool on)
+{
+    writeOn = on;
+    if (on)
+    {
+        mpdjPreviewOff();
+        undoStored = false; // one UNDO per write session
+        write();
+    }
+    else
+        preview();
+    refresh();
 }
 
 void cTuring::load()
@@ -302,10 +344,17 @@ void cTuring::start(uint32_t options)
     display.refreshControl(bgLabel);
     display.setControlShow(list);
     display.setControlShow(grid);
+    writeOn = false;
+    preview(); // Write starts off: you hear the generator, nothing is written yet
     refresh();
 }
 
-void cTuring::stop() { moduleRefresh = 0; }
+void cTuring::stop()
+{
+    moduleRefresh = 0;
+    writeOn = false; // leaving the screen ends the write session and the preview
+    mpdjPreviewOff();
+}
 
 void cTuring::selectParam(int p)
 {
@@ -322,7 +371,10 @@ void cTuring::changeValue(int steps)
     int dir = steps > 0 ? 1 : -1;
     switch (param)
     {
-    case ParamTrack: track = clampInt(track + dir, 0, kAllTracks - 1); break;
+    case ParamTrack:
+        track = clampInt(track + dir, 0, kAllTracks - 1);
+        writeOn = false; // Write switches itself off on a Track change (Mike 2026-11-27)
+        break;
     case ParamProgram: program = clampInt(program + steps, 0, kProgramSlots - 1); break;
     case ParamLength: length = clampInt(length + dir, 2, 16); break;
     case ParamChange: change = clampInt(change + steps, 0, 100); break;
@@ -339,7 +391,7 @@ void cTuring::changeValue(int steps)
     case ParamVelocity: velocity = dir > 0 ? 1 : 0; break;
     default: return;
     }
-    write();
+    apply();
     save();
     refresh();
 }
@@ -349,7 +401,7 @@ void cTuring::toggleBit(int bit)
     if (bit < 0 || bit >= 16)
         return;
     reg ^= (uint16_t)(1u << bit);
-    write();
+    apply();
     save();
     refresh();
 }
@@ -413,7 +465,16 @@ void cTuring::refresh()
     display.setControlValue(list, param);
     display.refreshControl(list);
     int base = labelBase(param);
-    for (int i = 0; i < 8; i++)
+    display.setControlText(label[kSettingLabels], (char*)"Write");
+    display.setControlText2(label[kSettingLabels], (char*)(writeOn ? "On" : "Off"));
+    if (writeOn)
+        display.setAddControlStyle(label[kSettingLabels], controlStyleBackground); // red, as the Sample Recorder's Record
+    else
+        display.setRemoveControlStyle(label[kSettingLabels], controlStyleBackground);
+    display.setControlColors(label[kSettingLabels], writeOn ? display.getTheme().redButtonLabelsColors
+                                                            : display.getTheme().activeLabelsColors);
+    display.refreshControl(label[kSettingLabels]);
+    for (int i = 0; i < kSettingLabels; i++)
     {
         display.setControlText(label[i], (char*)kLabelNames[base + i]);
         display.setControlText2(label[i], labelValues[base + i]);
@@ -422,7 +483,7 @@ void cTuring::refresh()
         display.refreshControl(label[i]);
     }
     uint8_t sc = mtProject.values.padBoardScale;
-    snprintf(title, sizeof title, "Turing Machine");
+    snprintf(title, sizeof title, writeOn ? "Turing Machine (writing)" : "Turing Machine (preview)");
     titleBar->setTitle(title);
     snprintf(rightLabel, sizeof rightLabel, "-> Track %d, %s", track + 1,
              sc <= MAX_SCALE ? scaleNames[sc] : "Chromatic");

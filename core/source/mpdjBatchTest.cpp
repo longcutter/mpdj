@@ -11,6 +11,7 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 #include "turing/turing.h"
+#include "mpdjGenPreview.h"
 #include "turing/drumGrid.h"
 #include "mpdjSkipBack.h"
 
@@ -239,6 +240,25 @@ void skipBack()
     l[44099] = 500;
     check(mpdjSkipBackTrim(l, r, 44100, &from, &to) && to == 44100, "a sound at the end keeps the end");
 }
+void genPreview()
+{
+    s_section = "preview";
+    static MpdjStep rows[Sequencer::MAXSTEP + 1];
+    memset(rows, 0, sizeof rows);
+    rows[5].note = 64;
+    rows[5].instrument = 7;
+    MpdjStep out;
+    mpdjPreviewOff();
+    check(!mpdjPreviewStep(2, 5, out), "off: the pattern plays");
+    mpdjPreviewSet(2, rows);
+    check(mpdjPreviewStep(2, 5, out) && out.note == 64 && out.instrument == 7, "on: the generator's row plays");
+    check(!mpdjPreviewStep(3, 5, out), "other tracks: the pattern plays");
+    rows[5].note = 65;
+    mpdjPreviewSet(2, rows);
+    check(mpdjPreviewStep(2, 5, out) && out.note == 65, "a change shows at once");
+    mpdjPreviewOff();
+    check(!mpdjPreviewStep(2, 5, out), "off again");
+}
 } // namespace
 
 int batchSelfTest()
@@ -259,6 +279,7 @@ int batchSelfTest()
     drumGridGen();
     skipBack();
     padChanceCheck();
+    genPreview();
     printf("batch test: programs / pads / slices %s; %d checks passed, %d failed\n",
            older ? "FAILED (see above)" : "passed", s_pass, s_fail);
     printf("batch test: %s\n", (older || s_fail) ? "FAILED" : "passed");

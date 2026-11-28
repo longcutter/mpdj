@@ -42,7 +42,14 @@ class cTuring : public ModuleBase
     void toggleBit(int bit); // a pad (1 = bit 0) or a touch on the grid: flip that bit and write
     int bitAt(float x, float y) const;
     void refresh();
-    void keyChanged() { write(); refresh(); } // MPDJ: the project's scale / root changed (16 LEVELS + encoder)
+    void keyChanged() { apply(); refresh(); } // MPDJ: the project's scale / root changed (16 LEVELS + encoder)
+    // MVP item 5 (Mike 2026-11-27): screen button 8 "Write", latching. Off = the generator
+    // plays on its track in place of the pattern's notes (preview, nothing written);
+    // On = it writes the track at once and on every change. Off again on a Track change
+    // or leaving the screen. One UNDO per write session
+    void toggleWrite() { setWrite(!writeOn); }
+    void setWrite(bool on);
+    bool isWriting() const { return writeOn; }
 
     static constexpr int kGridX = 6, kGridY = 34, kGridW = 470, kGridH = 382;
 
@@ -54,7 +61,10 @@ class cTuring : public ModuleBase
     enum Mode : uint8_t { ModeBoth, ModeHits, ModeNotes, ModeCount };
 
   private:
-    void write(); // the pattern's rows of the track, one UNDO per visit
+    void write(); // the pattern's rows of the track, one UNDO per write session
+    void fill(Sequencer::strPattern::strTrack::strStep* steps, int rows); // the generator over a copy of the track's rows
+    void apply(); // write (Write on) or update the preview (Write off)
+    void preview();
     void newSeed(uint32_t s);
     void load(); // from / to the project (mtProject.mpdjTuring)
     void save();
@@ -63,7 +73,7 @@ class cTuring : public ModuleBase
     int track = 0, program = 0, length = 8, change = 0, density = 50, low = 48, range = 2, mode = 0, velocity = 0;
     uint32_t seed = 1;
     uint16_t reg = 0;
-    bool undoStored = false, initialised = false;
+    bool undoStored = false, initialised = false, writeOn = false;
 
     hControl grid = -1;
     hControl list = -1;

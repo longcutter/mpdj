@@ -1,3 +1,4 @@
+#include "mpdjGenPreview.h"
 #include <algorithm>
 #include <numeric>
 
@@ -307,6 +308,14 @@ AUDIO_CORE_RAM void Sequencer::play_microStep(int row)
         memcpy((uint8_t*)&stepToSend,
                (uint8_t*)&patternRow.step[playerRow.actual_pos],
                sizeof(strPattern::strTrack::strStep));
+#ifdef PLATFORM_MPC
+        // MPDJ (MVP item 5): a generator with Write off plays its rows here instead
+        {
+            strPattern::strTrack::strStep pv;
+            if (mpdjPreviewStep(row, playerRow.actual_pos, pv))
+                memcpy((uint8_t*)&stepToSend, (uint8_t*)&pv, sizeof(strPattern::strTrack::strStep));
+        }
+#endif
 
         if (isCustomPlayMode(row))
         {
