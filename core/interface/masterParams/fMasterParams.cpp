@@ -2739,6 +2739,11 @@ void cMasterParams::changeLineInDelaySend(int16_t val)
 {
     mtProject.values.lineInDelaySend =
       clamp<int>(mtProject.values.lineInDelaySend + val, 0, LINE_IN_SEND_MAX);
+#ifdef PLATFORM_MPC
+    // MPDJ (Mike 2026-11-28): the send's own mute (SHIFT + its label) followed nobody's
+    // guess; a send turned above 0 is on, at 0 off
+    mtProject.values.lineInDelaySendMute = mtProject.values.lineInDelaySend == 0;
+#endif
 
     newFileManager.setProjectStructChanged();
     showLineInDelaySend();
@@ -2749,6 +2754,9 @@ void cMasterParams::changeLineInReverbSend(int16_t val)
 {
     mtProject.values.lineInReverbSend =
       clamp<int>(mtProject.values.lineInReverbSend + val, 0, LINE_IN_SEND_MAX);
+#ifdef PLATFORM_MPC
+    mtProject.values.lineInReverbSendMute = mtProject.values.lineInReverbSend == 0; // as the delay send
+#endif
 
     newFileManager.setProjectStructChanged();
     showLineInReverbSend();

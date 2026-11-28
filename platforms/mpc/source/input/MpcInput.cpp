@@ -2603,6 +2603,8 @@ void MpcInput::inputKnobTurn(int knob, int steps)
         uint8_t& send = knob == 2 ? mtProject.values.lineInDelaySend : mtProject.values.lineInReverbSend;
         int v = send + steps;
         send = (uint8_t)(v < 0 ? 0 : v > LINE_IN_SEND_MAX ? LINE_IN_SEND_MAX : v);
+        // a send above 0 is on, at 0 off (its own mute was SHIFT + its label only)
+        (knob == 2 ? mtProject.values.lineInDelaySendMute : mtProject.values.lineInReverbSendMute) = send == 0;
         snprintf(text, sizeof text, "%s send %d", knob == 2 ? "Delay" : "Reverb", send);
     }
     if (knob > 0)
