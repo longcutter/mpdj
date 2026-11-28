@@ -240,7 +240,10 @@ const char* mpdjTakePoll()
                 s_state = State::Waiting;
                 return nullptr;
             }
-            if (now - s_from >= kMaxFrames)
+            // signed: the take starts a round trip after its pattern start, so for the
+            // first few blocks "now" is still before s_from (fix 2026-11-28: unsigned, that
+            // read as 4 billion frames and every take ran to the 59 s cap)
+            if ((int32_t)(now - s_from) >= (int32_t)kMaxFrames)
             {
                 s_to = s_from + kMaxFrames; // 59 s at most
                 s_state = State::Waiting;
