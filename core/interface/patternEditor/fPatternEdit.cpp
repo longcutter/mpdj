@@ -3926,6 +3926,14 @@ void cPatternEditor::mpdjBounceFinish()
                  mpdjBounceFirstTrack + 1, mpdjBounceLastTrack + 1, slot + 1, target + 1);
     }
     start(0);
+    if (target >= 0 && slot >= 0 && slot < kSampleInstrumentsCount)
+    {
+        // MVP item 11 (Mike 2026-11-27): the cursor goes to the new note
+        for (int guard = 0; trackerPattern.actualTrack != target && guard < kAllTracks; guard++)
+            trackerPattern.actualTrack < target ? nextTrack() : previousTrack();
+        for (int guard = 0; trackerPattern.actualStep != mpdjBounceRow && guard < 256; guard++)
+            trackerPattern.actualStep < mpdjBounceRow ? nextStep() : previousStep();
+    }
     mtPopups.show(0, mpdjBounceMsg);
 }
 

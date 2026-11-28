@@ -328,8 +328,15 @@ void mtAudioExport::saveMasterBufferToSD(uint8_t closeFile)
     if (blocksBuffered >= maxBlocksForStem)
         blocksBuffered = maxBlocksForStem;
 
+    // MPDJ (MVP item 1, 2026-11-28): the file is opened again for every packet of
+    // 70 blocks. "Create new" truncates it on a POSIX file system (fopen "w+b"), so
+    // only the last packet (the silent tail) survived and every render came out
+    // silent. Create it on the first packet, then open it as it is.
     [[maybe_unused]] auto [isOpen, fileHandle] = fileSystem->openFile(
-      stemsPaths[stem_master], FileSystem::FileOpenMode::kWriteCreateNew, &wavStemsFile);
+      stemsPaths[stem_master],
+      bytesWrittenInStem[stem_master] == 0 ? FileSystem::FileOpenMode::kWriteCreateNew
+                                           : FileSystem::FileOpenMode::kWriteOpen,
+      &wavStemsFile);
 
     if (blocksBuffered > 0)
     {
