@@ -125,7 +125,7 @@ class MpcInput
 
     // ---- Q-Link modes (build step 2): 1 = navigate, 2 = screen buttons 1-4,
     // 3 = screen buttons 5-8 (turn = change, touch the knob = press)
-    void cycleQLinkMode();
+    void cycleQLinkMode(int dir = 1); // SHIFT+Q-LINK = -1
     void setQLinkMode(int mode, bool announce);
     void qlinkScreenTurn(int knob, int steps);
     void qlinkTouch(int knob, bool down);
@@ -141,6 +141,13 @@ class MpcInput
     int valueScreen();
     bool valueScreenTurn(int knob, int steps);
     bool gridScreenTurn(int knob, int steps); // 0c: Pad Assign, Turing, Drum Grid, Track Mute
+    // MVP item 2: input monitoring, Q-Link mode 4 = Input
+    void applyInputMonitor();
+    void pollInputMonitor();
+    void inputKnobTurn(int knob, int steps);
+    void inputKnobTouch(int knob, bool down);
+    void inputMonitorPopup(const char* line2);
+    uint8_t monitorMuteSet = 0xFF; // the lineInMute this code last set (0xFF = not yet)
     int mixerChannel = 0;   // the mixer pages' channel for QL2 / QL4 (0-7)
 
     // ---- per-screen Q-Link maps (build step 2b): Sample Playback and the Sample

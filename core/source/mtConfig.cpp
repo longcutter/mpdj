@@ -431,6 +431,8 @@ void checkConfig()
             mtConfig.general.quickControl[i] = mpdjQuick::kDefault[i];
     if (mtConfig.general.patternDefaultView > 3)
         mtConfig.general.patternDefaultView = 0;
+    if (mtConfig.general.inputMonitor > 2)
+        mtConfig.general.inputMonitor = 0;
     if (mtConfig.general.eightViewColumn > 4)
         mtConfig.general.eightViewColumn = 0;
     if (mtConfig.general.screensaver > 1)
@@ -627,6 +629,7 @@ void resetConfig()
         mtConfig.general.quickControl[i] = mpdjQuick::kDefault[i];
     mtConfig.general.patternDefaultView = 0;
     mtConfig.general.eightViewColumn = 0;
+    mtConfig.general.inputMonitor = 0;
     mtConfig.general.screensaver = 1;
     mtConfig.general.screensaverTime = 2;
     mtConfig.general.screensaverKind = 0;

@@ -34,6 +34,7 @@
 #include "sampleEditor/sampleEditor.h"
 #include "instrumentEditor/instrumentEditor.h"
 #include "masterParams/masterParams.h"
+#include "Recorder.h"
 #include "samplePlayback/samplePlayback.h"
 #include "songEditor/songEditor.h"
 
@@ -229,6 +230,7 @@ void MpcInput::poll()
     pollTouch();
     pollSave();
     pollQLinks();
+    pollInputMonitor();
     pollButtonLeds();
     pollTapHold();
     pollPlusMinus(platform.getTimer()->millis());
@@ -1366,7 +1368,15 @@ void MpcInput::onButton(uint8_t note, bool down)
             else
                 hold = interfaceButtonMiniMiddle; // the Tracker Mini's Enter: open, load, select, confirm
             break;
-        case Act::QLinkMode: cycleQLinkMode(); break;
+        case Act::QLinkMode:
+            if (mpcShift)
+            {
+                releaseCoreShift();
+                cycleQLinkMode(-1); // SHIFT+Q-LINK: backwards (Mike 2026-11-28, as the MPC does)
+            }
+            else
+                cycleQLinkMode(1);
+            break;
         case Act::PadGrid:
             if (mpcShift)
             {
@@ -2263,6 +2273,11 @@ void MpcInput::onRelative(uint8_t cc, uint8_t value)
     if (cc < kCcQLink1 || cc >= kCcQLink1 + 4)
         return;
     int knob = cc - kCcQLink1;
+    if (qlinkMode == 4 && !MPDJ_QLINK_MODE4)
+    {
+        inputKnobTurn(knob, steps); // MVP item 2: mode 4 = Input on every screen
+        return;
+    }
     if (cPatternEditor::keyboardManager.getState() && knob <= 1 && (qlinkMode == 1 || qlinkMode == 4))
     {
         // the on-screen keyboard (naming): QL1 = left / right, QL2 = up / down, one
@@ -2284,7 +2299,7 @@ void MpcInput::onRelative(uint8_t cc, uint8_t value)
         }
         return;
     }
-    if (qlinkMode == 4 && quickControlsHere())
+    if (MPDJ_QLINK_MODE4 && qlinkMode == 4 && quickControlsHere())
     {
         quickControlTurn(knob, steps);
         return;
@@ -2495,6 +2510,127 @@ bool MpcInput::gridScreenTurn(int knob, int steps)
     return true;
 }
 
+// ---------------------------------------------------------------- input monitoring (MVP item 2)
+// Mike, 2026-11-28: the Global Mixer's Line In channel is the Input. Q-Link
+// mode 4 controls it from any screen: QL1 = Monitor Off / On / Auto (touch =
+// Off <-> On), QL2 = its level, QL3 = delay send, QL4 = reverb send; a popup on
+// every turn. Auto = on only while recording (the Sample Recorder recording,
+// or live REC while playing). The mode is global (Config), Off by default; the
+// level and sends are the project's (Line In volume / sends, as before). The
+// input never goes into exports (the exporter mutes it: disableLineInImpact).
+// A tap on the Global Mixer's Input mute sets the mode to On / Off.
+namespace
+{
+const char* const kMonitorNames[] = { "Off", "On", "Auto" };
+
+bool inputRecording()
+{
+    return recorder.isRecordingActive() || (sequencer.isRec() && sequencer.isPlay());
+}
+} // namespace
+
+void MpcInput::applyInputMonitor()
+{
+    if (AudioStream::renderMode)
+        return; // exporting: the exporter keeps the input out
+    uint8_t mode = mtConfig.general.inputMonitor;
+    uint8_t mute = (mode == 1 || (mode == 2 && inputRecording())) ? 0 : 1;
+    if (mtProject.values.lineInMute != mute)
+    {
+        mtProject.values.lineInMute = mute;
+        engine.refreshLineInStreamVolume();
+        engine.refreshLineInStreamDelaySend();
+        engine.refreshLineInStreamReverbSend();
+        if (mtInterface.isMasterScreenActive() &&
+            masterParams.displayType == cMasterParams::displayMode::mixerDelayReverb)
+            masterParams.showMixerDelayReverbScreen();
+    }
+    monitorMuteSet = mute;
+}
+
+void MpcInput::pollInputMonitor()
+{
+    if (monitorMuteSet <= 1 && mtProject.values.lineInMute != monitorMuteSet && !AudioStream::renderMode &&
+        mtInterface.isMasterScreenActive())
+    {
+        // a tap on the Global Mixer's Input mute: that sets the mode (On / Off)
+        mtConfig.general.inputMonitor = mtProject.values.lineInMute ? 0 : 1;
+        saveConfig();
+        monitorMuteSet = mtProject.values.lineInMute;
+    }
+    applyInputMonitor();
+}
+
+void MpcInput::inputMonitorPopup(const char* line2)
+{
+    mtPopups.show(0, "Input", line2);
+    if (trace)
+        printf("input: Input %s\n", line2);
+}
+
+void MpcInput::inputKnobTurn(int knob, int steps)
+{
+    if (knob == 0)
+        steps = divideQLink(knob, steps, 1); // the mode: one per 8 messages
+    else
+    {
+        // level and sends (0-100): one per message, three when turned fast
+        uint32_t now = platform.getTimer()->millis();
+        if (now - pointMsgMs[knob] < pointFastMs * 2)
+            steps *= 3;
+        pointMsgMs[knob] = now;
+    }
+    if (!steps)
+        return;
+    static char text[32];
+    if (knob == 0)
+    {
+        int m = mtConfig.general.inputMonitor + (steps > 0 ? 1 : -1);
+        mtConfig.general.inputMonitor = (uint8_t)(m < 0 ? 0 : m > 2 ? 2 : m);
+        saveConfig();
+        applyInputMonitor();
+        snprintf(text, sizeof text, "Monitor %s", kMonitorNames[mtConfig.general.inputMonitor]);
+    }
+    else if (knob == 1)
+    {
+        int v = mtProject.values.lineInVolume + steps;
+        mtProject.values.lineInVolume =
+          (uint8_t)(v < LINE_IN_VOLUME_MIN ? LINE_IN_VOLUME_MIN : v > LINE_IN_VOLUME_MAX ? LINE_IN_VOLUME_MAX : v);
+        snprintf(text, sizeof text, "Level %.1f dB", masterParams.calcLevelDecybelValue(mtProject.values.lineInVolume));
+    }
+    else
+    {
+        uint8_t& send = knob == 2 ? mtProject.values.lineInDelaySend : mtProject.values.lineInReverbSend;
+        int v = send + steps;
+        send = (uint8_t)(v < 0 ? 0 : v > LINE_IN_SEND_MAX ? LINE_IN_SEND_MAX : v);
+        snprintf(text, sizeof text, "%s send %d", knob == 2 ? "Delay" : "Reverb", send);
+    }
+    if (knob > 0)
+    {
+        newFileManager.setProjectStructChanged();
+        engine.refreshLineInStreamVolume();
+        engine.refreshLineInStreamDelaySend();
+        engine.refreshLineInStreamReverbSend();
+        if (mtInterface.isMasterScreenActive() &&
+            masterParams.displayType == cMasterParams::displayMode::mixerDelayReverb)
+            masterParams.showLineInVolumeBar();
+    }
+    inputMonitorPopup(text);
+}
+
+void MpcInput::inputKnobTouch(int knob, bool down)
+{
+    qlinkTouched[knob] = false;
+    if (!down || knob != 0)
+        return;
+    mtConfig.general.inputMonitor = mtConfig.general.inputMonitor == 1 ? 0 : 1;
+    saveConfig();
+    applyInputMonitor();
+    static char text[24];
+    snprintf(text, sizeof text, "Monitor %s", kMonitorNames[mtConfig.general.inputMonitor]);
+    inputMonitorPopup(text);
+}
+
 // ---------------------------------------------------------------- Q-Link modes
 // Q-LINK cycles 1 > 2 > 3 > 4; mode 4 = quick controls (see quickControlTurn). In modes 2 and 3 the four knobs stand for the screen buttons
 // under the red box (1-4 or 5-8): touching a knob holds that screen button,
@@ -2506,12 +2642,12 @@ namespace
 {
 constexpr uint32_t kQLinkReleaseMs = 600; // untouched knob: let go of its button after this
 constexpr uint32_t kValuePopupMs = 1500;
-constexpr int kQLinkModes = MPDJ_QLINK_MODE4 ? 4 : 3; // mode 4 off for now (mpdjQuick.h)
+constexpr int kQLinkModes = 4; // mode 4 = Input (MVP item 2); MPDJ_QLINK_MODE4 = the old quick controls
 } // namespace
 
-void MpcInput::cycleQLinkMode()
+void MpcInput::cycleQLinkMode(int dir)
 {
-    setQLinkMode(qlinkMode % kQLinkModes + 1, true);
+    setQLinkMode((qlinkMode - 1 + kQLinkModes + dir) % kQLinkModes + 1, true);
 }
 
 // Modes 2-3 act on the screen buttons, except on screens whose buttons are
@@ -2530,7 +2666,7 @@ bool MpcInput::qlinkScreenMode()
 void MpcInput::updateQLinkBox()
 {
     int group = qlinkScreenMode() ? qlinkMode - 2 : -1;
-    if (group < 0 && (qlinkMode == 1 || qlinkMode == 4))
+    if (group < 0 && (qlinkMode == 1 || (qlinkMode == 4 && MPDJ_QLINK_MODE4)))
     {
         int kind = valueScreen();
         if (kind == 2 || kind == 3)
@@ -2559,7 +2695,8 @@ void MpcInput::setQLinkMode(int mode, bool announce)
     if (announce)
     {
         static const char* const kNames[] = { "", "Q-Links: navigate", "Q-Links: buttons 1-4",
-                                              "Q-Links: buttons 5-8", "Q-Links: quick controls" };
+                                              "Q-Links: buttons 5-8",
+                                              MPDJ_QLINK_MODE4 ? "Q-Links: quick controls" : "Q-Links: Input" };
         mtPopups.show(0, kNames[mode]);
     }
     if (trace)
@@ -2591,6 +2728,11 @@ void MpcInput::qlinkTouch(int knob, bool down)
     {
         flipMicVolView(); // 5b-4a2, every Q-Link mode
         qlinkTouched[knob] = false;
+        return;
+    }
+    if (qlinkMode == 4 && !MPDJ_QLINK_MODE4)
+    {
+        inputKnobTouch(knob, down);
         return;
     }
     if ((qlinkMode == 1 || qlinkMode == 4) && pointScreenTouch(knob, down))

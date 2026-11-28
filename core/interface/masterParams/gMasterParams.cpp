@@ -374,7 +374,7 @@ void cMasterParams::showReverbScreen()
     display.setControlText(label[1], "Damping");
     display.setControlText(label[2], "Predelay");
     display.setControlText(label[3], "Diffusion");
-    display.setControlText(label[4], "Line in");
+    display.setControlText(label[4], "Input"); // MPDJ: was Line in
     display.setControlText(label[5], " ");
     display.setControlText2(label[5], " ");
     display.setControlText(label[6], " ");
@@ -475,7 +475,7 @@ void cMasterParams::showDelayScreen()
     display.setControlText(label[3], "Time");
     display.setControlText(label[4], "Feedback");
     display.setControlText(label[5], "Filter");
-    display.setControlText(label[6], "Line in");
+    display.setControlText(label[6], "Input"); // MPDJ: was Line in
     display.setControlText(label[7], "Back");
     display.setControlText2(label[7], " ");
 
@@ -1537,7 +1537,7 @@ void cMasterParams::showMixerDelayReverbScreen()
         display.setControlText(trackNameLabel[delayVolumeScreenPosition], "Delay");
         display.setControlText(trackNameLabel[reverbVolumeScreenPosition], "Reverb");
         display.setControlText(trackNameLabel[dryMixVolumeScreenPosition], "Dry Mix");
-        display.setControlText(trackNameLabel[lineInVolumeScreenPosition], "Line In");
+        display.setControlText(trackNameLabel[lineInVolumeScreenPosition], "Input"); // MPDJ: was Line In
 #ifdef FEATURE_SYNTH
         for (int labelIdx = synthVolumeScreenPositionStart;
              labelIdx <= synthVolumeScreenPositionEnd;

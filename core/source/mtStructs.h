@@ -1242,6 +1242,9 @@ struct strMtConfig
         // the name over the grid's top row), 1 = Name + headings (FX1 / FX2 ... beside it, as
         // 2026-11-16), 2 = Own row (the top row becomes a header: name + every column's heading)
         uint8_t columnHeadings = 0;
+        // MPDJ (MVP item 2, Mike 2026-11-28): input monitoring (the Global Mixer's Input,
+        // was Line In): 0 Off (default), 1 On, 2 Auto (only while recording). Q-Link mode 4
+        uint8_t inputMonitor = 0;
 #endif
     } general;
 
