@@ -148,6 +148,7 @@ class MpcInput
     void inputKnobTouch(int knob, bool down);
     void inputMonitorPopup(const char* line2);
     uint8_t monitorMuteSet = 0xFF; // the lineInMute this code last set (0xFF = not yet)
+    bool samplerHeld = false, samplerCombo = false; // MVP item 3: SAMPLER + PLAY START = take
     int mixerChannel = 0;   // the mixer pages' channel for QL2 / QL4 (0-7)
 
     // ---- per-screen Q-Link maps (build step 2b): Sample Playback and the Sample

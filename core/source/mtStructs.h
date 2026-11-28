@@ -1245,6 +1245,10 @@ struct strMtConfig
         // MPDJ (MVP item 2, Mike 2026-11-28): input monitoring (the Global Mixer's Input,
         // was Line In): 0 Off (default), 1 On, 2 Auto (only while recording). Q-Link mode 4
         uint8_t inputMonitor = 0;
+        // MPDJ (MVP item 3): takes (SAMPLER + PLAY START): length 0 = 1 loop, 1 = 2, 2 = 4,
+        // 3 = until STOP; where the note goes: 0 = the first empty track, 1 = the cursor's track
+        uint8_t takeLength = 0;
+        uint8_t takeTrack = 0;
 #endif
     } general;
 

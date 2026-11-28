@@ -1,4 +1,5 @@
 #include "mpdjSlices.h"
+#include "mpdjTake.h"
 #include "mpdjSkipBack.h"
 #include "MpcAudio.h"
 
@@ -213,11 +214,13 @@ void wavHeader(FILE* f, uint32_t dataBytes)
 // auxL/auxR: JACK aux inputs (sideloads routed into MPDJ), mixed like the engine ring.
 void renderBlock(bool haveInput, const float* auxL = nullptr, const float* auxR = nullptr)
 {
+    uint32_t inputFrame = mpdjSkipBackWritten(); // where this block's input lands in the ring
     if (haveInput)
         mpdjSkipBackPush(inBuf, kBlock); // skip-back sampling keeps the last minute (2026-11-16)
     lockForBlock();
     tracker->updateInputAudioBuffers(haveInput ? inBuf : nullptr, nullptr, kBlock);
     tracker->updateAudioBuffers(blockL, blockR, kBlock);
+    mpdjTakeAudioBlock(inputFrame); // takes: the ring position of each pattern start (MVP item 3)
     unlockForBlock();
     EngineHost::mixBlock(blockL, blockR, kBlock); // engine sideload, if any (S3)
     if (auxL && auxR)

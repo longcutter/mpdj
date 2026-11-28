@@ -46,6 +46,26 @@ void mpdjSkipBackPush(const int16_t* in, unsigned frames)
     s_write.store(w + frames, std::memory_order_release);
 }
 
+uint32_t mpdjSkipBackWritten()
+{
+    return s_write.load(std::memory_order_acquire);
+}
+
+bool mpdjSkipBackCopy(uint32_t from, uint32_t frames, int16_t* left, int16_t* right)
+{
+    uint32_t w = s_write.load(std::memory_order_acquire);
+    // in the ring: written already, and not older than the ring minus half a second
+    if ((int32_t)(w - (from + frames)) < 0 || w - from > kFrames - kRate / 2)
+        return false;
+    for (uint32_t i = 0; i < frames; i++)
+    {
+        uint32_t at = (from + i) % kFrames;
+        left[i] = s_ring[2 * at];
+        right[i] = s_ring[2 * at + 1];
+    }
+    return true;
+}
+
 bool mpdjSkipBackTrim(const int16_t* l, const int16_t* r, uint32_t frames, uint32_t* from, uint32_t* to)
 {
     uint32_t a = 0, b = frames;

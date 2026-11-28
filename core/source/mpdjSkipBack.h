@@ -19,5 +19,10 @@ const char* mpdjSkipBackPoll();
 // (after a sound was written into a slot through saveRecordedSound). False if the file
 // manager is busy. Ends with fmReloadSamplesEnd (screens may take that status).
 bool mpdjReloadSamples();
+// takes (mpdjTake): the ring's write position (frames since start, wraps at 2^32) and a
+// copy of frames [from, from + frames) into separate channels; false if they are no
+// longer (or not yet) in the ring
+uint32_t mpdjSkipBackWritten();
+bool mpdjSkipBackCopy(uint32_t from, uint32_t frames, int16_t* left, int16_t* right);
 // for the self-test: where the sound starts and ends in a buffer (frames), false if silent
 bool mpdjSkipBackTrim(const int16_t* l, const int16_t* r, uint32_t frames, uint32_t* from, uint32_t* to);

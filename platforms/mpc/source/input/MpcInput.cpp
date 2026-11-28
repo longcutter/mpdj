@@ -13,6 +13,7 @@
 #include "songPlayerControl.h"
 #include "turing/turing.h"
 #include "mpdjSkipBack.h"
+#include "mpdjTake.h"
 #include "mpdjFeatures.h"
 #include "mtConfig.h"
 #include "mtAudioEngine.h"
@@ -147,6 +148,7 @@ constexpr uint8_t kNoteMain = 52;
 constexpr uint8_t kNoteErase = 9;
 constexpr uint8_t kNoteMenu = 123;
 constexpr uint8_t kNoteSampler = 125;
+constexpr uint8_t kNotePlayStart = 83;
 MpcInput* s_input = nullptr; // for Config's Show visuals now
 
 // MPC pad note (bank A layout) -> pad number 1..16 (1 = bottom left).
@@ -259,6 +261,12 @@ void MpcInput::poll()
             if (v >= 0.0f)
                 disp->visuals().masterLevel[c].store(v);
         }
+    }
+    if (const char* msg = mpdjTakePoll())
+    {
+        mtPopups.show(0, msg);
+        if (trace)
+            printf("input: %s\n", msg);
     }
     if (const char* msg = mpdjSkipBackPoll())
     {
@@ -1027,6 +1035,27 @@ void MpcInput::onButton(uint8_t note, bool down)
             return;
         }
         closeFxList(true);
+    }
+    // SAMPLER (MVP item 3, Mike 2026-11-28): held + PLAY START = a take (mpdjTake); a
+    // plain press opens the Sample Recorder on the release. SHIFT+SAMPLER = skip-back
+    if (note == kNoteSampler && down && !mpcShift)
+    {
+        samplerHeld = true;
+        samplerCombo = false;
+        return;
+    }
+    if (note == kNoteSampler && !down && samplerHeld)
+    {
+        samplerHeld = false;
+        if (!samplerCombo)
+            tapButton(interfaceButtonSampleRec, 1);
+        return;
+    }
+    if (down && note == kNotePlayStart && samplerHeld)
+    {
+        samplerCombo = true;
+        mtPopups.show(0, mpdjTakeArm());
+        return;
     }
     if (down && note == kNoteErase && mpcShift && mtInterface.isSamplePlayerScreenActive() &&
         samplePlayback.mpdjSliceUi())
@@ -2525,7 +2554,7 @@ const char* const kMonitorNames[] = { "Off", "On", "Auto" };
 
 bool inputRecording()
 {
-    return recorder.isRecordingActive() || (sequencer.isRec() && sequencer.isPlay());
+    return recorder.isRecordingActive() || mpdjTakeActive() || (sequencer.isRec() && sequencer.isPlay());
 }
 } // namespace
 
