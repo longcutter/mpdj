@@ -1197,12 +1197,12 @@ void MpcInput::onButton(uint8_t note, bool down)
                 mpcShift = true;
             if (note == kNoteProgramEdit)
             {
-                // PROGRAM EDIT (Mike 2026-11-22: Pad Assign first, it's used most): from
-                // any other screen Pad Assign; again = Program Edit (the Tracker's
-                // instrument editor, Params page); again = its envelope page (the
-                // Tracker's own second press); again = Pad Assign. SHIFT+PROGRAM EDIT =
-                // straight to Program Edit, as the plain button did before (5d-1 had
-                // Pad Assign on SHIFT)
+                // PROGRAM EDIT (Mike 2026-11-22: Pad Assign first, it's used most; cycle
+                // fixed 2026-11-28, MVP item 4): from any other screen Pad Assign; again =
+                // Program Parameters 1/2; again = Program Effects; again = Program
+                // Automation 2/2 (the Tracker's own second press); again = Pad Assign.
+                // A MIDI program has no effects page. SHIFT+PROGRAM EDIT = straight to
+                // Program Edit, as the plain button did before (5d-1 had Pad Assign on SHIFT)
                 bool onEditor = mtInterface.isInstrumentParamsScreenActive();
                 if (mpcShift)
                 {
@@ -1210,10 +1210,24 @@ void MpcInput::onButton(uint8_t note, bool down)
                     hold = onEditor ? -1 : m->trackerButton;
                     break;
                 }
-                if (mtInterface.isPadAssignScreenActive() ||
-                    (onEditor && instrumentEditor.mode == mtInstEditModeParams))
+                if (mtInterface.isPadAssignScreenActive())
                 {
-                    hold = m->trackerButton; // Pad Assign -> Program Edit, Params -> envelopes
+                    // The editor reopens on its last mode (it used to come back on the
+                    // envelopes after one round): always start on Parameters
+                    instrumentEditor.mode = isMidiInstrument(mtProject.values.lastUsedInstrument) ? mtInstEditModeMidi
+                                                                                                  : mtInstEditModeParams;
+                    hold = m->trackerButton;
+                    break;
+                }
+                if (onEditor && instrumentEditor.mode == mtInstEditModeParams && !instrumentEditor.isEffectsWindow &&
+                    isSampleInstrument(mtProject.values.lastUsedInstrument))
+                {
+                    instrumentEditor.switchToEffectScreen(); // Parameters -> Effects
+                    break;
+                }
+                if (onEditor && instrumentEditor.mode == mtInstEditModeParams)
+                {
+                    hold = m->trackerButton; // Effects -> Automation (the Tracker's second press)
                     break;
                 }
                 mtInterface.mpdjTogglePadAssign();
