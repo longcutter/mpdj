@@ -29,6 +29,10 @@ float s_seconds = 0;
 constexpr int kThreshold = 100;            // ~ -50 dBFS
 constexpr uint32_t kPre = kRate / 20;      // 50 ms before the first sound
 constexpr uint32_t kPost = kRate / 5;      // 200 ms after the last
+// MVP item 7 (2026-11-27: a lone click at -42 dBFS 23 s before the music set the start):
+// the sound is the 50 ms windows whose RMS is within 30 dB of the loudest window's
+constexpr uint32_t kWindow = kRate / 20;
+constexpr double kWithin = 0.001; // 30 dB as a power ratio
 } // namespace
 
 void mpdjSkipBackPush(const int16_t* in, unsigned frames)
@@ -68,13 +72,43 @@ bool mpdjSkipBackCopy(uint32_t from, uint32_t frames, int16_t* left, int16_t* ri
 
 bool mpdjSkipBackTrim(const int16_t* l, const int16_t* r, uint32_t frames, uint32_t* from, uint32_t* to)
 {
-    uint32_t a = 0, b = frames;
-    while (a < frames && abs(l[a]) < kThreshold && abs(r[a]) < kThreshold)
-        a++;
-    if (a == frames)
+    auto loud = [&](uint32_t i) { return abs(l[i]) >= kThreshold || abs(r[i]) >= kThreshold; };
+    auto power = [&](uint32_t w) { // mean of the louder channel's square over window w
+        uint32_t e = (w + 1) * kWindow < frames ? (w + 1) * kWindow : frames;
+        double sum = 0;
+        for (uint32_t i = w * kWindow; i < e; i++)
+        {
+            double x = l[i], y = r[i];
+            sum += x * x > y * y ? x * x : y * y;
+        }
+        return sum / kWindow; // a short last window counts as padded with silence
+    };
+    uint32_t windows = (frames + kWindow - 1) / kWindow;
+    double top = 0;
+    for (uint32_t w = 0; w < windows; w++)
+    {
+        double p = power(w);
+        top = p > top ? p : top;
+    }
+    if (top < (double)kThreshold * kThreshold / 16) // nothing near -50 dBFS: silence
         return false;
-    while (b > a && abs(l[b - 1]) < kThreshold && abs(r[b - 1]) < kThreshold)
+    double floor = top * kWithin;
+    uint32_t first = 0, last = windows - 1;
+    while (first < windows && power(first) < floor)
+        first++;
+    while (last > first && power(last) < floor)
+        last--;
+    // sample-accurate inside those windows (else the window's own edge)
+    uint32_t ws = first * kWindow, we = (last + 1) * kWindow < frames ? (last + 1) * kWindow : frames;
+    uint32_t a = ws, b = we;
+    while (a < we && !loud(a))
+        a++;
+    if (a == we)
+        a = ws;
+    while (b > a && !loud(b - 1))
         b--;
+    if (b == a)
+        b = we;
     *from = a > kPre ? a - kPre : 0;
     *to = b + kPost < frames ? b + kPost : frames;
     return true;

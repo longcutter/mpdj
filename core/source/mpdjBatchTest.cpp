@@ -250,8 +250,27 @@ void skipBack()
         r[i] = (int16_t)((i & 1) ? 3000 : -3000);
     check(mpdjSkipBackTrim(l, r, 44100, &from, &to) && from == 10000 - 2205 && to == 20000 + 8820,
           "trimmed to the sound, 50 ms before, 200 ms after");
-    l[44099] = 500;
+    for (int i = 40000; i < 44100; i++)
+        l[i] = (int16_t)((i & 1) ? 2000 : -2000);
     check(mpdjSkipBackTrim(l, r, 44100, &from, &to) && to == 44100, "a sound at the end keeps the end");
+    // Skip 001 (2026-11-27): a lone click at -42 dBFS, near silence, the music much later
+    static int16_t ll[44100 * 6], rr[44100 * 6];
+    memset(ll, 0, sizeof ll);
+    memset(rr, 0, sizeof rr);
+    for (int i = 0; i < 44100 * 6; i++)
+        ll[i] = rr[i] = (int16_t)((i % 7) - 3); // -70 dBFS hiss
+    ll[2205] = rr[2205] = 260;                  // the click
+    for (int i = 44100 * 4; i < 44100 * 5; i++)
+        ll[i] = rr[i] = (int16_t)((i & 1) ? 1640 : -1640); // music at -26 dBFS
+    ll[44100 * 5 + 30000] = 300;                          // a click after the music
+    check(mpdjSkipBackTrim(ll, rr, 44100 * 6, &from, &to) && from == 44100 * 4 - 2205 &&
+            to == 44100 * 5 + 8820,
+          "a lone click before or after the music doesn't count");
+    memset(ll, 0, sizeof ll);
+    memset(rr, 0, sizeof rr);
+    ll[100] = 3000; // only a click: kept (it is the loudest thing there)
+    check(mpdjSkipBackTrim(ll, rr, 44100 * 6, &from, &to) && from == 0 && to == 101 + 8820,
+          "only a click: kept");
 }
 void genPreview()
 {
