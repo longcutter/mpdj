@@ -167,6 +167,15 @@ class cSampleImporter : public ModuleBase
     // adds them from the selected slot; kit.txt goes to the pads afterwards
     bool startKitAdd();
     bool isKitEntry(int idx); // a folder in the file list that holds a kit
+    // MPDJ (MVP item 6, Mike 2026-11-27): ERASE with the file list active deletes the
+    // selected file, or the files picked with SHIFT held, from the card (no folders)
+    int mpdjFilesToDelete(uint8_t* out, int max);
+    bool mpdjFileDeleteAsk();
+    void mpdjFileDeleteConfirm();
+    char mpdjDeleteLine1[48];
+    uint8_t mpdjDelIdx[255]; // the files the popup asked about (fixed when it opened)
+    int mpdjDelCount = 0;
+    bool mpdjFileDeleteOpen() const { return mpdjDelCount > 0; } // the popup is up
     void kitFolderListed();
     bool kitAddPending = false; // waiting for the kit folder's listing
     bool kitImporting = false;  // waiting for the import to end

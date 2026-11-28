@@ -11,6 +11,7 @@
 #include "projectEditor/projectEditor.h"
 
 #include "Platform.h"
+#include "TrackerImpl.h"
 #include "mtConfig.h"
 #include "mtPadBoard.h"
 #include "mtPadsBacklight.h"
@@ -101,6 +102,8 @@ void cSampleImporter::update()
         fmCount = newFileManager.getBrowsedFilesList(&fmNames, &currentFolderMemoryFileUsage);
         midiBrowse = false;
         rebuildExplorerView(); // MPDJ: + the virtual /MIDI folder at the root
+        if (selectedFile >= locationExplorerCount) // MPDJ: files were deleted below the cursor
+            selectedFile = locationExplorerCount ? (uint8_t)(locationExplorerCount - 1) : 0;
 
         showFilesTree();
         handleMemoryBar();
@@ -531,7 +534,10 @@ static void functDelete(uint8_t state)
     {
         if (state == buttonPress)
         {
-            functInstrumentDelete();
+            if (SI->selectedPlace == 0) // MPDJ (MVP item 6): files on the card
+                SI->mpdjFileDeleteAsk();
+            else
+                functInstrumentDelete();
         }
     }
 }
@@ -2836,4 +2842,91 @@ void cSampleImporter::mpdjTapList(int which, int row)
             d -= st;
         }
     }
+}
+
+//==============================================================================================================
+// MPDJ (MVP item 6, Mike 2026-11-27): delete files from the card in the Program Loader.
+// ERASE with the file list active: the files picked with SHIFT held, else the one under
+// the cursor. Folders, page entries and the virtual /MIDI are never deleted. Programs
+// keep their own copy of a sample (the workspace holds it), so loaded slots still play.
+
+int cSampleImporter::mpdjFilesToDelete(uint8_t* out, int max)
+{
+    int n = 0;
+    if (midiBrowse || explorerNames == nullptr)
+        return 0;
+    if (selectionLength[listFiles] > 0)
+    {
+        for (int i = 0; i < locationExplorerCount && n < max; i++)
+            if (selectionTab[listFiles][i] == 1 && i != midiFolderIdx && checkIfValidSelection(i))
+                out[n++] = (uint8_t)i;
+    }
+    if (n == 0 && selectedFile < locationExplorerCount && selectedFile != midiFolderIdx &&
+        checkIfValidSelection(selectedFile))
+        out[n++] = selectedFile;
+    return n;
+}
+
+static void functFileDeleteConfirm() { SI->mpdjFileDeleteConfirm(); }
+static void functFileDeleteDeny()
+{
+    SI->mpdjDelCount = 0;
+    functDeleteInstrumentDeny();
+}
+
+bool cSampleImporter::mpdjFileDeleteAsk()
+{
+    uint8_t* idx = mpdjDelIdx;
+    int n = mpdjDelCount = mpdjFilesToDelete(idx, (int)sizeof mpdjDelIdx);
+    if (n == 0)
+    {
+        mtPopups.show(0, "Folders can't be deleted here");
+        return false;
+    }
+    playFromPads(INTERFACE_BUTTON_PREVIEW, buttonRelease, -1);
+    if (n == 1)
+        snprintf(mpdjDeleteLine1, sizeof mpdjDeleteLine1, "Delete %.30s?", explorerNames[idx[0]]);
+    else
+        snprintf(mpdjDeleteLine1, sizeof mpdjDeleteLine1, "Delete %d files from the card?", n);
+    firstLineDeleteInfoPopup = mpdjDeleteLine1;
+    showInfoPopupDeleteInstrument(); // Cancel / Yes on buttons 6 / 7
+    mtPopups.showInfoPopup(mpdjDeleteLine1, "Programs keep their own copy");
+    ip->clearButton(interfaceButton6);
+    ip->clearButton(interfaceButton7);
+    ip->setButtonObj(interfaceButton6, buttonPress, functFileDeleteDeny);
+    ip->setButtonObj(interfaceButton7, buttonPress, functFileDeleteConfirm);
+    ip->blockAllInputsExcept(interfaceButton6, interfaceButton7);
+    return true;
+}
+
+void cSampleImporter::mpdjFileDeleteConfirm()
+{
+    clearInfoPopupHandlerFunctions();
+    const uint8_t* idx = mpdjDelIdx; // as asked: a touch on the list meanwhile changes nothing
+    int n = mpdjDelCount;
+    mpdjDelCount = 0;
+    FileSystem* fs = TrackerImpl::getInstance()->getPlatform()->getFileSystem();
+    const char* base = newFileManager.getExplorerPath();
+    int done = 0;
+    for (int i = 0; i < n; i++)
+    {
+        char path[256];
+        snprintf(path, sizeof path, "%s/%s", strcmp(base, "/") == 0 ? "" : base, explorerNames[idx[i]]);
+        if (fs->remove(path))
+            done++;
+        else
+            printf("loader: couldn't delete %s\n", path);
+    }
+    printf("loader: deleted %d of %d files in %s\n", done, n, base);
+    hideInfoPopup();
+    if (n > 0 && idx[0] < selectedFile)
+        selectedFile = idx[0];
+    static char msg[48];
+    if (done == n)
+        snprintf(msg, sizeof msg, done == 1 ? "Deleted 1 file" : "Deleted %d files", done);
+    else
+        snprintf(msg, sizeof msg, "Deleted %d of %d files", done, n);
+    if (newFileManager.browseSdCard(nullptr)) // list the folder again
+        ip->blockAllInputs();
+    mtPopups.show(0, msg);
 }

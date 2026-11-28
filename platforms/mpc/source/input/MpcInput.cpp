@@ -976,6 +976,17 @@ bool MpcInput::coreShift()
 int MpcInput::confirmPopupButton(uint8_t note, int act)
 {
     InputProcessor* ip = ModuleBase::ip;
+    // MPDJ (MVP item 6): the Program Loader's file delete popup keeps the loader's other
+    // buttons bound, so answer it here: ENCODER PUSH / PLAY = Yes, STOP / ERASE = Cancel
+    if (mtInterface.isSampleLoaderScreenActive() && sampleImporter.mpdjFileDeleteOpen())
+    {
+        Act a = (Act)act;
+        if (a == Act::EncoderPush || a == Act::Play || a == Act::PlayStart)
+            return interfaceButton7;
+        if (a == Act::Stop || note == kNoteErase)
+            return interfaceButton6;
+        return -1;
+    }
     if (!ip || ip->hasButtonObj(interfaceButtonPlay))
         return -1;
     for (int b = interfaceButton8; b <= interfaceButton22; b++)
