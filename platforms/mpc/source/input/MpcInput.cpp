@@ -2329,7 +2329,7 @@ void MpcInput::onRelative(uint8_t cc, uint8_t value)
 // QL4 = vertical fine. On screens of parameters (the Master pages, Program
 // Parameters / Effects / Envelopes / Automation, the Sample Recorder) QL1 picks
 // the parameter (the screen's Left / Right) and QL2 turns its value, as a bar
-// moves up and down; QL4 turns it in fine steps; QL3 does nothing. The Tracker
+// moves up and down; QL4 turns it in fine steps; QL3 = QL1 (Mike 2026-11-28). The Tracker
 // screens don't say which values are short lists, so "coarse" is by speed: a
 // slow QL2 turn moves one step per screen-button value step, a fast one five;
 // QL4 always one, at half that speed.
@@ -2337,7 +2337,7 @@ void MpcInput::onRelative(uint8_t cc, uint8_t value)
 // a channel is edited while its screen button is held. QL1 picks the channel
 // (a red box around its label), QL2 / QL4 hold that button and turn its level;
 // the turn sets the screen's "ignore the release" flag, so the release doesn't
-// mute it. Performance: QL1 track, QL2 FX row, QL4 value as before; QL3 off.
+// mute it. Performance: QL1 track, QL2 FX row, QL4 value as before; QL3 = QL1.
 int MpcInput::valueScreen()
 {
     if (mtInterface.isMasterScreenActive())
@@ -2363,9 +2363,16 @@ bool MpcInput::valueScreenTurn(int knob, int steps)
     if (kind == 0)
         return false;
     if (knob == 2)
-        return true; // QL3: nothing horizontal and fine on these screens
+        knob = 0; // QL3 mirrors QL1 (Mike 2026-11-28)
     if (kind == 4)
-        return false; // Performance: QL1 / QL2 / QL4 as before
+    {
+        if (knob != 0)
+            return false; // Performance: QL2 / QL4 as before
+        steps = divideQLink(knob, steps);
+        if (steps)
+            tapButton(steps > 0 ? interfaceButtonRight : interfaceButtonLeft, abs(steps)); // the track
+        return true;
+    }
     uint32_t now = platform.getTimer()->millis();
     if (kind == 2 || kind == 3)
     {
@@ -2391,7 +2398,12 @@ bool MpcInput::valueScreenTurn(int knob, int steps)
         }
     }
     else if (knob == 0)
-        return false; // the screen's Left / Right picks the parameter
+    {
+        steps = divideQLink(knob, steps);
+        if (steps)
+            tapButton(steps > 0 ? interfaceButtonRight : interfaceButtonLeft, abs(steps)); // the screen's Left / Right picks the parameter
+        return true;
+    }
     int div = knob == 1 ? 3 : 4; // QL2 at the value speed, QL4 at half of it
     uint32_t dt = now - pointMsgMs[knob];
     pointMsgMs[knob] = now;
@@ -2412,9 +2424,9 @@ bool MpcInput::valueScreenTurn(int knob, int steps)
 // ---------------------------------------------------------------- grid screens (Q-Link rethink, MVP 0c)
 // Mike, 2026-11-27. Pad Assign: QL1 = previous / next pad in the bank (selected,
 // not played: pads and touch still pick a pad directly), QL2 = the setting list
-// on the right (down = the next setting), QL4 = its value, QL3 off. Turing
-// Machine and Drum Grid: QL2 = the setting list, QL4 = its value, QL1 / QL3 off
-// (nothing on these screens moves left and right; the main encoder is unchanged).
+// on the right (down = the next setting), QL4 = its value, QL3 = QL1 (Mike
+// 2026-11-28). Turing Machine and Drum Grid (Mike 2026-11-28): QL2 / QL4 move
+// through the setting list, QL1 / QL3 change the value; the main encoder is unchanged.
 // Track Mute: pads and touch only, all four knobs off.
 bool MpcInput::gridScreenTurn(int knob, int steps)
 {
@@ -2424,13 +2436,30 @@ bool MpcInput::gridScreenTurn(int knob, int steps)
         return true;
     if (!assign && !generator)
         return false;
-    if (knob == 2 || (knob == 0 && generator))
+    if (generator)
+    {
+        // Mike 2026-11-28: QL2 / QL4 move through the setting list, QL1 / QL3 change the value
+        if (knob == 1 || knob == 3)
+        {
+            steps = divideQLink(knob, steps, 1);
+            if (steps)
+                tapButton(steps > 0 ? interfaceButtonRight : interfaceButtonLeft, abs(steps)); // the next setting
+        }
+        else
+        {
+            steps = divideQLink(knob, steps, 3);
+            if (steps)
+                turnValue(steps); // changeValue
+        }
         return true;
+    }
+    if (knob == 2)
+        knob = 0; // Pad Assign: QL3 mirrors QL1 (Mike 2026-11-28)
     if (knob == 3)
     {
         steps = divideQLink(knob, steps);
         if (steps)
-            turnValue(steps); // the screen's value (5d-2; generators: changeValue)
+            turnValue(steps); // the screen's value (5d-2)
         return true;
     }
     steps = divideQLink(knob, steps);
@@ -2447,10 +2476,8 @@ bool MpcInput::gridScreenTurn(int knob, int steps)
             printf("input: pad assign pad %s\n", name);
         }
     }
-    else if (assign)
-        padAssign.moveParam(steps);
     else
-        tapButton(steps > 0 ? interfaceButtonRight : interfaceButtonLeft, abs(steps)); // the generator's next setting
+        padAssign.moveParam(steps);
     return true;
 }
 
