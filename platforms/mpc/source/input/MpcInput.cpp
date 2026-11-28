@@ -1054,7 +1054,10 @@ void MpcInput::onButton(uint8_t note, bool down)
     if (down && note == kNotePlayStart && samplerHeld)
     {
         samplerCombo = true;
-        mtPopups.show(0, mpdjTakeArm());
+        const char* msg = mpdjTakeArm();
+        mtPopups.show(0, msg);
+        if (trace)
+            printf("input: %s\n", msg);
         return;
     }
     if (down && note == kNoteErase && mpcShift && mtInterface.isSamplePlayerScreenActive() &&

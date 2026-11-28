@@ -270,7 +270,13 @@ cMenuItem melLinInOutType(menuGeneral,
 //==================================================================================================================================================================
 // Metroneome
 const strItemTypeListTextWithAction setupMetroState{ &mtConfig.metronome.state, 2, onOffStateTexts, setMetronomValues };
+#ifdef PLATFORM_MPC
+// MPDJ (Mike 2026-11-28): the count-in can be 2 bars
+const char* const mpdjPreRollTexts[] = { "Off", "1 bar", "2 bars" };
+const strItemTypeListTextWithAction setupMetroPreRoll{ &mtConfig.metronome.preRoll, 3, mpdjPreRollTexts, setMetronomValues };
+#else
 const strItemTypeListTextWithAction setupMetroPreRoll{ &mtConfig.metronome.preRoll, 2, onOffStateTexts, setMetronomValues };
+#endif
 const strItemTypeListTextWithAction setupMetroTimeSigNum{ &mtConfig.metronome.timeSignatureNumerator, 12, metroTimeSig, setMetronomValues };
 const strItemTypeListTextWithAction setupMetroTimeSigDenum{ &mtConfig.metronome.timeSignatureDenominator, 12, metroTimeSig, setMetronomValues };
 const strItemTypeListValues setupMetroVolume{ &mtConfig.metronome.volume, 0, 100, 1, 0 };

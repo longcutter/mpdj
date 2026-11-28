@@ -989,6 +989,8 @@ class Sequencer
     // slice >= 0 (2026-11-16): only a hit whose Slice FX is that slice
     int mpdjEraseHit(strPattern* pattern, int track, int row, int program, int note, int slice = -1);
     bool mpdjCountingIn() { return player.preRecMetronomeActive; }
+    void mpdjCountInThenPlay(); // MPDJ: takes from stopped (pre-roll as live REC, then play)
+    int mpdjPreRollSteps();     // MPDJ: the count-in's length in steps (1 or 2 bars)
     bool mpdjPadRecWrite(uint8_t track, uint8_t instrument, uint8_t note, uint8_t velocity,
                          bool writeVolume, MpdjRecWrite* out);
     // MPDJ (5b-7c): put a Roll (rollVal = enRollPeriod, constant type) on a

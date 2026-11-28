@@ -37,6 +37,12 @@ char s_name[32];
 char s_msg[80];
 char s_dir[] = "/Samples/Takes";
 
+bool traceOn()
+{
+    static bool on = getenv("MPDJ_TAKE_TRACE") != nullptr;
+    return on;
+}
+
 uint32_t latencyFrames()
 {
     // the measured round trip on Mike's One+ (output -> input, 3 periods of 128 with
@@ -161,7 +167,9 @@ void mpdjTakeAudioBlock(uint32_t inputFrame)
 {
     bool play = sequencer.isPlay();
     uint8_t pos = sequencer.getActualPos();
-    if (play && pos == 0 && (!s_prevPlay || s_prevPos != 0))
+    // a pattern start: playback starting, or the playhead jumping back (row 1, or the
+    // start of a looped selection)
+    if (play && (!s_prevPlay || pos < s_prevPos))
     {
         s_loopFrame.store(inputFrame, std::memory_order_relaxed);
         s_loopCount.fetch_add(1, std::memory_order_release);
@@ -192,8 +200,9 @@ const char* mpdjTakeArm()
         if (mtInterface.isSongScreenActive())
             sequencer.playSong();
         else
-            sequencer.playPattern();
-        snprintf(s_msg, sizeof s_msg, "Take: recording (%s)", lengthName(mtConfig.general.takeLength));
+            sequencer.mpdjCountInThenPlay(); // Config > Metronome > Pre-roll, as live REC
+        snprintf(s_msg, sizeof s_msg, "Take: %s (%s)", sequencer.mpdjCountingIn() ? "counting in" : "recording",
+                 lengthName(mtConfig.general.takeLength));
     }
     else
         snprintf(s_msg, sizeof s_msg, "Take: starts at the next loop (%s)", lengthName(mtConfig.general.takeLength));
@@ -211,12 +220,14 @@ const char* mpdjTakePoll()
     {
         case State::Idle: return nullptr;
         case State::Armed:
-            if (!sequencer.isPlay())
+            if (!sequencer.isPlay() && !sequencer.mpdjCountingIn())
                 return cancel("stopped before it started");
             if (!newLoop)
                 return nullptr;
             mpdjTakeSpan(loopFrame, loopFrame, latencyFrames(), &s_from, &s_to);
             s_state = State::Recording;
+            if (traceOn())
+                printf("take: start at frame %u (%s)\n", (unsigned)s_from, lengthName(mtConfig.general.takeLength));
             return "Take: recording";
         case State::Recording:
         {
@@ -235,6 +246,8 @@ const char* mpdjTakePoll()
                 s_state = State::Waiting;
                 return nullptr;
             }
+            if (newLoop && traceOn())
+                printf("take: pattern start at frame %u, %d loop(s) left\n", (unsigned)loopFrame, s_loopsLeft - 1);
             if (newLoop && s_loopsLeft > 0 && --s_loopsLeft == 0)
             {
                 uint32_t from;

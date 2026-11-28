@@ -185,6 +185,21 @@ void readConfig()
 
             // odczyt
             configManager->readData(offsetToRead, eepromStructsPtr[i], sizeToRead);
+#ifdef PLATFORM_MPC
+            // MPDJ (2026-11-28): MPDJ appends fields to "general". A file written by an
+            // older MPDJ is shorter, and its last byte may be the struct's padding (whatever
+            // was in memory), which a field appended since then would read: Mike's new
+            // Take length came up as "Until STOP". Fields from the last stored byte on get
+            // their defaults instead (at worst the last old field is reset once).
+            if (eepromStructsPtr[i] == (void*)&mtConfig.general && sizeFromEeprom < eepromStructsSizes[i] &&
+                sizeFromEeprom > 2)
+            {
+                decltype(mtConfig.general) defaults{};
+                size_t from = sizeFromEeprom - 1;
+                memcpy((uint8_t*)&mtConfig.general + from, (uint8_t*)&defaults + from,
+                       sizeof(mtConfig.general) - from);
+            }
+#endif
 
             // nadanie aktulanej wielkosci podstruktury - to jest przy zapisie
             // memcpy(eepromStructsPtr[i], &eepromStructsSizes[i], 2);
@@ -508,7 +523,7 @@ void checkConfig()
     // metornome ----------------------------------------
     if (mtConfig.metronome.state > 1)
         mtConfig.metronome.state = 0;
-    if (mtConfig.metronome.preRoll > 1)
+    if (mtConfig.metronome.preRoll > 2) // MPDJ: Off / 1 bar / 2 bars
         mtConfig.metronome.preRoll = 0;
     if (mtConfig.metronome.timeSignatureNumerator > 11)
         mtConfig.metronome.timeSignatureNumerator = 3;

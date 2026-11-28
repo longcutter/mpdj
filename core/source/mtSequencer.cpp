@@ -207,7 +207,7 @@ AUDIO_CORE_RAM void Sequencer::tick_uStep(void)
 
                 player.extRecMetronomeStep++;
 
-                int preRollLengthStep = getMetronomeDenominator() * getMetronomeNumerator();
+                int preRollLengthStep = mpdjPreRollSteps(); // MPDJ: 1 or 2 bars
 
                 if (player.extRecMetronomeStep > preRollLengthStep)
                 {
@@ -1757,6 +1757,31 @@ void Sequencer::recStart(void)
     }
 }
 
+// MPDJ (Mike 2026-11-28): the count-in is 1 or 2 bars (Config > Metronome > Pre-roll)
+int Sequencer::mpdjPreRollSteps()
+{
+    int steps = getMetronomeDenominator() * getMetronomeNumerator();
+    return mtConfig.metronome.preRoll == 2 ? steps * 2 : steps;
+}
+
+// MPDJ (MVP item 3, Mike 2026-11-28): a take from stopped counts in as live REC does
+// (Config > Metronome > Pre-roll), then plays the pattern
+void Sequencer::mpdjCountInThenPlay()
+{
+    if (!(isPreRollConfigOn() && isSetInternalClock()))
+    {
+        playPattern();
+        return;
+    }
+    stopAllOpenNotes();
+    engine.endAllFx();
+    reset_actual_pos();
+    resetChanceState();
+    player.extRecMetronomeStep = 0;
+    player.preRecMetronomeActive = 1;
+    showPreRollPopup();
+}
+
 void Sequencer::showPreRollPopup()
 {
     uint8_t stepSec = (uint8_t)clamp<>(
@@ -2776,7 +2801,7 @@ AUDIO_CORE_FLASH void Sequencer::handleNoteOn(
             uint8_t threshold = std::min<uint8_t>(mtConfig.general.recThreshold, recThreshold_max) * 4;
             if (threshold > 0)
             {
-                int preRollLengthStep = getMetronomeDenominator() * getMetronomeNumerator();
+                int preRollLengthStep = mpdjPreRollSteps(); // MPDJ: 1 or 2 bars
                 if (player.extRecMetronomeStep == preRollLengthStep)
                 {
                     int stepTick = timerTicks % kTicksInStep;
@@ -3350,7 +3375,7 @@ bool Sequencer::mpdjPadRecWrite(uint8_t track, uint8_t instrument, uint8_t note,
         uint8_t threshold = std::min<uint8_t>(mtConfig.general.recThreshold, recThreshold_max) * 4;
         if (threshold > 0)
         {
-            int preRollLengthStep = getMetronomeDenominator() * getMetronomeNumerator();
+            int preRollLengthStep = mpdjPreRollSteps(); // MPDJ: 1 or 2 bars
             if (player.extRecMetronomeStep == preRollLengthStep)
             {
                 int stepTick = timerTicks % kTicksInStep;
@@ -3876,7 +3901,7 @@ AUDIO_CORE_RAM uint8_t Sequencer::isMetronomeActive()
 }
 uint8_t Sequencer::isPreRollConfigOn()
 {
-    return mtConfig.metronome.preRoll == 1;
+    return mtConfig.metronome.preRoll >= 1; // MPDJ (Mike 2026-11-28): 1 or 2 bars
 }
 AUDIO_CORE_RAM uint8_t Sequencer::getMetronomeNumerator()
 {
