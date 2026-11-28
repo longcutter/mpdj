@@ -9,6 +9,8 @@
 // 90, too loud). MIT, see NOTICE.md.
 #pragma once
 
+#include "mpdjGenPreview.h"
+
 #include "core/modulesBase.h"
 #include "padGridControl.h"
 #include "paramValueList.h"
@@ -26,7 +28,7 @@ class cDrumGrid : public ModuleBase
         ParamOpenHat, // 2026-11-22 (Mike): pad 4
         ParamChaos,
         ParamBank,
-        ParamSeed, // in the list only (the labels hold eight)
+        ParamSeed, // labels 1-7 show 7 settings (button 8 = Write), the rest in the list
         ParamCount
     };
 
@@ -37,9 +39,16 @@ class cDrumGrid : public ModuleBase
     virtual void destroyDisplayControls();
 
     void selectParam(int p);
+    uint8_t selectedParam() const { return param; }
     void moveParam(int steps);
     void changeValue(int steps);
     void refresh();
+    // MVP (Mike 2026-11-28): screen button 8 "Write", latching, as the Turing Machine's.
+    // Off = the pattern plays with the grid on pads 1-4's tracks (preview); On = written
+    // at once and on every change. Off again on a Pads (bank) change or leaving the screen
+    void toggleWrite() { setWrite(!writeOn); }
+    void setWrite(bool on);
+    bool isWriting() const { return writeOn; }
 
     static constexpr int kParts = 4;
     // per part (0 kick, 1 snare, 2 closed hat, 3 open hat) and row: a hit's level 50-100
@@ -48,12 +57,15 @@ class cDrumGrid : public ModuleBase
                          int8_t out[kParts][128]);
 
   private:
-    void write(); // one UNDO per visit
+    void write(); // one UNDO per write session
+    void fill(MpdjStep* const rows[kAllTracks], int rowCount); // the grid over the tracks' rows (null = leave)
+    void apply();   // write (Write on) or update the preview (Write off)
+    void previewTracks();
 
     uint8_t param = ParamX;
     int x = 0, y = 0, density[kParts] = { 50, 50, 50, 30 }, chaos = 0, bank = 0;
     uint32_t seed = 1;
-    bool undoStored = false;
+    bool undoStored = false, writeOn = false;
     int8_t preview[kParts][128];
 
     hControl grid = -1;

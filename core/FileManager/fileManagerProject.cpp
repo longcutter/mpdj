@@ -272,6 +272,8 @@ void cFileManager::getDefaultProject(struct strMtProject* source)
     source->mpdjSwingGrid = 0;
     source->mpdjHumanize = 0;
     source->mpdjTuring = {};
+    source->mpdjTuringVolMin = 20;
+    source->mpdjTuringVolMax = 50;
     getDefaultSong(&source->song);
     getDefaultValues(&source->values);
 

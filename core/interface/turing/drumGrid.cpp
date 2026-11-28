@@ -63,6 +63,10 @@ uint32_t nextRand(uint32_t& s)
 
 int clampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+// 7 labels for 9 settings (button 8 = Write): 1-7, or 3-9 while Pads / Seed is selected
+constexpr int kSettingLabels = 7;
+int labelBase(int param) { return param >= kSettingLabels ? cDrumGrid::ParamCount - kSettingLabels : 0; }
+
 void functSwitchModule(uint8_t button) { DG->eventFunct(eventSwitchModule, DG, &button, 0); }
 void functEncoder(int16_t value) { DG->changeValue(value); }
 void functLeft() { DG->moveParam(-1); }
@@ -74,8 +78,10 @@ void functActionButton(uint8_t button, uint8_t state)
     if (state != buttonPress)
         return;
     int b = button - interfaceButton0;
-    if (b >= 0 && b < 8)
-        DG->selectParam(b);
+    if (b == kSettingLabels)
+        DG->toggleWrite();
+    else if (b >= 0 && b < kSettingLabels)
+        DG->selectParam(labelBase(DG->selectedParam()) + b);
 }
 void functPlayAction()
 {
@@ -112,16 +118,9 @@ void cDrumGrid::generate(int x, int y, const int density[kParts], int chaos, uin
     }
 }
 
-void cDrumGrid::write()
+void cDrumGrid::fill(MpdjStep* const trackRows[kAllTracks], int rows)
 {
-    Sequencer::strPattern* pt = sequencer.getPatternToUI();
-    int rows = pt->track[0].length + 1;
     generate(x, y, density, chaos, seed, rows, preview);
-    if (!undoStored)
-    {
-        newFileManager.storePatternUndoRevision();
-        undoStored = true;
-    }
     // review: parts may share a track (pads 1-3 on one track): per track, a row takes the
     // first part (kick, snare, hat) that hits there, and is cleared only when none does
     const strPadSlot* slots[kParts];
@@ -144,7 +143,7 @@ void cDrumGrid::write()
             continue;
         for (int r = 0; r < rows; r++)
         {
-            auto& s = pt->track[t].step[r];
+            auto& s = trackRows[t][r];
             int who = -1;
             for (int q = p; q < kParts && who < 0; q++)
                 if (slots[q] && slots[q]->track == t && preview[q][r] >= 0)
@@ -168,7 +167,79 @@ void cDrumGrid::write()
             s.micromove = -1;
         }
     }
+}
+
+namespace
+{
+// the tracks pads 1-4 of the bank play on (only pads with a sound), as a mask
+uint16_t gridTracks(int bank)
+{
+    uint16_t m = 0;
+    for (int p = 0; p < cDrumGrid::kParts; p++)
+    {
+        const strPadSlot* s = padSlot(bank * kPadsPerBank + p);
+        if (s && s->program != kPadNoProgram && programType(s->program) != kProgramEmpty)
+            m |= (uint16_t)(1u << s->track);
+    }
+    return m;
+}
+} // namespace
+
+void cDrumGrid::write()
+{
+    Sequencer::strPattern* pt = sequencer.getPatternToUI();
+    int rows = pt->track[0].length + 1;
+    if (!undoStored)
+    {
+        newFileManager.storePatternUndoRevision();
+        undoStored = true;
+    }
+    MpdjStep* trackRows[kAllTracks];
+    for (int t = 0; t < kAllTracks; t++)
+        trackRows[t] = pt->track[t].step;
+    fill(trackRows, rows);
     newFileManager.setActualPatternStructChanged();
+}
+
+void cDrumGrid::previewTracks()
+{
+    Sequencer::strPattern* pt = sequencer.getPatternToUI();
+    int rows = pt->track[0].length + 1;
+    uint16_t mask = gridTracks(bank);
+    MpdjStep* trackRows[kAllTracks];
+    for (int t = 0; t < kAllTracks; t++)
+    {
+        trackRows[t] = mpdjPreviewRows(t);
+        if (mask >> t & 1)
+            memcpy(trackRows[t], pt->track[t].step, sizeof(MpdjStep) * (Sequencer::MAXSTEP + 1));
+    }
+    fill(trackRows, rows);
+    if (mask)
+        mpdjPreviewPublish(mask);
+    else
+        mpdjPreviewOff();
+}
+
+void cDrumGrid::apply()
+{
+    if (writeOn)
+        write();
+    else
+        previewTracks();
+}
+
+void cDrumGrid::setWrite(bool on)
+{
+    writeOn = on;
+    if (on)
+    {
+        mpdjPreviewOff();
+        undoStored = false; // one UNDO per write session
+        write();
+    }
+    else
+        previewTracks();
+    refresh();
 }
 
 void cDrumGrid::initDisplayControls()
@@ -260,7 +331,8 @@ void cDrumGrid::start(uint32_t options)
     ip->setButtonObj(interfaceButtonPlay, buttonPress, functPlayAction);
     ip->setPotObj(interfacePot0, functEncoder);
 
-    generate(x, y, density, chaos, seed, 16, preview);
+    writeOn = false;
+    previewTracks(); // Write starts off: you hear the grid, nothing is written yet
     titleBar->show();
     for (hControl l : label)
     {
@@ -274,7 +346,12 @@ void cDrumGrid::start(uint32_t options)
     refresh();
 }
 
-void cDrumGrid::stop() { moduleRefresh = 0; }
+void cDrumGrid::stop()
+{
+    moduleRefresh = 0;
+    writeOn = false; // leaving the screen ends the write session and the preview
+    mpdjPreviewOff();
+}
 
 void cDrumGrid::selectParam(int p)
 {
@@ -301,10 +378,13 @@ void cDrumGrid::changeValue(int steps)
         break;
     case ParamChaos: chaos = clampInt(chaos + 5 * dir, 0, 100); break;
     case ParamSeed: seed = seed * 2654435761u + (uint32_t)(dir > 0 ? 1 : 7); break;
-    case ParamBank: bank = clampInt(bank + dir, 0, kPads / kPadsPerBank - 1); break;
+    case ParamBank:
+        bank = clampInt(bank + dir, 0, kPads / kPadsPerBank - 1);
+        writeOn = false; // as the Turing Machine's Track: Write switches itself off
+        break;
     default: return;
     }
-    write();
+    apply();
     refresh();
 }
 
@@ -360,15 +440,25 @@ void cDrumGrid::refresh()
     display.setControlData(list, &listData);
     display.setControlValue(list, param);
     display.refreshControl(list);
-    for (int i = 0; i < 8; i++)
+    int base = labelBase(param);
+    for (int i = 0; i < kSettingLabels; i++)
     {
-        display.setControlText(label[i], (char*)kLabelNames[i]);
-        display.setControlText2(label[i], labelValues[i]);
-        display.setControlColors(label[i], i == param ? display.getTheme().highlightedButtonLabelsColors
-                                                      : display.getTheme().activeLabelsColors);
+        display.setControlText(label[i], (char*)kLabelNames[base + i]);
+        display.setControlText2(label[i], labelValues[base + i]);
+        display.setControlColors(label[i], base + i == param ? display.getTheme().highlightedButtonLabelsColors
+                                                             : display.getTheme().activeLabelsColors);
         display.refreshControl(label[i]);
     }
-    snprintf(title, sizeof title, "Drum Grid");
+    display.setControlText(label[kSettingLabels], (char*)"Write");
+    display.setControlText2(label[kSettingLabels], (char*)(writeOn ? "On" : "Off"));
+    if (writeOn)
+        display.setAddControlStyle(label[kSettingLabels], controlStyleBackground);
+    else
+        display.setRemoveControlStyle(label[kSettingLabels], controlStyleBackground);
+    display.setControlColors(label[kSettingLabels], writeOn ? display.getTheme().redButtonLabelsColors
+                                                            : display.getTheme().activeLabelsColors);
+    display.refreshControl(label[kSettingLabels]);
+    snprintf(title, sizeof title, writeOn ? "Drum Grid (writing)" : "Drum Grid (preview)");
     titleBar->setTitle(title);
     snprintf(rightLabel, sizeof rightLabel, "Pads 1-4 -> %s", where);
     titleBar->setRightLabel(rightLabel);

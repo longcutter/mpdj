@@ -155,6 +155,19 @@ void turingGen()
     for (int r = 0; r < 64; r++)
         velOk = velOk && vel[r] >= 20 && vel[r] <= 80;
     check(velOk, "velocity 20-80");
+    cTuring::generate(0xFFFF, 16, 50, 100, 48, 2, 3, 64, a, vel, 30, 40);
+    int lo = 127, hi = -1;
+    for (int r = 0; r < 64; r++)
+    {
+        lo = vel[r] < lo ? vel[r] : lo;
+        hi = vel[r] > hi ? vel[r] : hi;
+    }
+    check(lo >= 30 && hi <= 40 && hi > lo, "Vol min / max 30-40");
+    cTuring::generate(0xFFFF, 16, 50, 100, 48, 2, 3, 64, a, vel, 45, 45);
+    velOk = true;
+    for (int r = 0; r < 64; r++)
+        velOk = velOk && vel[r] == 45;
+    check(velOk, "Vol min = max: one level");
     // the settings travel with the project (MPDJ block version 11)
     auto keep = mtProject.mpdjTuring;
     mtProject.mpdjTuring = { 1, 3, 9, 12, 40, 70, 36, 3, 2, 1, 0xBEEF, 0x12345678 };
@@ -256,6 +269,13 @@ void genPreview()
     rows[5].note = 65;
     mpdjPreviewSet(2, rows);
     check(mpdjPreviewStep(2, 5, out) && out.note == 65, "a change shows at once");
+    // several tracks at once (the Drum Grid's pads 1-4)
+    mpdjPreviewRows(4)[0].note = 40;
+    mpdjPreviewRows(9)[0].note = 41;
+    mpdjPreviewPublish((1u << 4) | (1u << 9));
+    check(mpdjPreviewStep(4, 0, out) && out.note == 40 && mpdjPreviewStep(9, 0, out) && out.note == 41 &&
+            !mpdjPreviewStep(2, 5, out),
+          "two tracks: both play the grid, others the pattern");
     mpdjPreviewOff();
     check(!mpdjPreviewStep(2, 5, out), "off again");
 }

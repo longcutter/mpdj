@@ -20,9 +20,11 @@ static cTuring* TU = &turing;
 namespace
 {
 const char* const kLabelNames[cTuring::ParamCount] = { "Track", "Program", "Length", "Change", "Density",
-                                                       "Low note", "Range", "Seed", "Mode", "Velocity" };
+                                                       "Low note", "Range", "Seed", "Mode", "Velocity", "Vol min",
+                                                       "Vol max" };
 const char* const kListNames[cTuring::ParamCount] = { "Track",   "Program",  "Length", "Change",     "Density",
-                                                      "Low note", "Range",   "Seed (new)", "Writes", "Velocity" };
+                                                      "Low note", "Range",   "Seed (new)", "Writes", "Velocity",
+                                                      "Vol min", "Vol max" };
 const char* const kModeNames[cTuring::ModeCount] = { "Notes + hits", "Hits only (C5)", "Notes only" };
 const char* const kModeShort[cTuring::ModeCount] = { "Both", "Hits", "Notes" };
 
@@ -73,7 +75,7 @@ uint32_t rgb(const uint8_t* c)
 } // namespace
 
 void cTuring::generate(uint16_t reg, int length, int change, int density, int low, int range,
-                       uint32_t seed, int rows, int16_t* out, int8_t* vel)
+                       uint32_t seed, int rows, int16_t* out, int8_t* vel, int volMin, int volMax)
 {
     // the notes to choose from: the project scale from Low note over Range octaves
     uint8_t notes[64];
@@ -93,7 +95,7 @@ void cTuring::generate(uint16_t reg, int length, int change, int density, int lo
         bool hit = g < (density * 256 + 50) / 100;
         out[r] = (hit && n) ? notes[v * n / 256] : -1;
         if (vel)
-            vel[r] = (int8_t)(20 + ((reg >> 8) & 0xFF) * 60 / 255);
+            vel[r] = (int8_t)(volMin + ((reg >> 8) & 0xFF) * (volMax - volMin) / 255);
         // one step: the loop's oldest bit comes back in, flipped with the Change chance
         int bit = (reg >> (length - 1)) & 1;
         if ((int)(nextRand(rnd) % 100) < change)
@@ -113,7 +115,7 @@ void cTuring::fill(Sequencer::strPattern::strTrack::strStep* steps, int rows)
 {
     int16_t notes[Sequencer::MAXSTEP + 1];
     int8_t vels[Sequencer::MAXSTEP + 1];
-    generate(reg, length, change, density, low, range, seed, rows, notes, vels);
+    generate(reg, length, change, density, low, range, seed, rows, notes, vels, volMin, volMax);
     int16_t pitches[Sequencer::MAXSTEP + 1]; // Notes only: every row's pitch, gated or not
     if (mode == ModeNotes)
         generate(reg, length, change, 100, low, range, seed, rows, pitches);
@@ -211,6 +213,8 @@ void cTuring::load()
     range = clampInt(t.range, 1, 4);
     mode = clampInt(t.mode, 0, ModeCount - 1);
     velocity = t.velocity ? 1 : 0;
+    volMin = clampInt(mtProject.mpdjTuringVolMin, 0, 100);
+    volMax = clampInt(mtProject.mpdjTuringVolMax, volMin, 100);
     reg = t.reg;
     seed = t.seed ? t.seed : 1;
 }
@@ -228,6 +232,8 @@ void cTuring::save()
     t.range = (uint8_t)range;
     t.mode = (uint8_t)mode;
     t.velocity = (uint8_t)velocity;
+    mtProject.mpdjTuringVolMin = (uint8_t)volMin;
+    mtProject.mpdjTuringVolMax = (uint8_t)volMax;
     t.reg = reg;
     t.seed = seed;
     newFileManager.setProjectStructChanged();
@@ -315,6 +321,8 @@ void cTuring::start(uint32_t options)
         // a project that never used it: the cursor's track and the title bar's program
         track = clampInt(patternEditor.trackerPattern.actualTrack, 0, kAllTracks - 1);
         program = clampInt(mtProject.values.lastUsedInstrument, 0, kProgramSlots - 1);
+        volMin = mtProject.mpdjTuringVolMin;
+        volMax = mtProject.mpdjTuringVolMax;
         if (!initialised)
             newSeed(0x9E3779B9u ^ (uint32_t)mtProject.values.globalTempo);
     }
@@ -389,6 +397,14 @@ void cTuring::changeValue(int steps)
     }
     case ParamMode: mode = clampInt(mode + dir, 0, ModeCount - 1); break;
     case ParamVelocity: velocity = dir > 0 ? 1 : 0; break;
+    case ParamVolMin:
+        volMin = clampInt(volMin + steps, 0, 100);
+        volMax = volMax < volMin ? volMin : volMax;
+        break;
+    case ParamVolMax:
+        volMax = clampInt(volMax + steps, 0, 100);
+        volMin = volMin > volMax ? volMax : volMin;
+        break;
     default: return;
     }
     apply();
@@ -445,7 +461,11 @@ void cTuring::refresh()
     snprintf(paramValues[ParamRange], sizeof paramValues[0], range == 1 ? "%d octave" : "%d octaves", range);
     snprintf(paramValues[ParamSeed], sizeof paramValues[0], "%04X", (unsigned)(seed & 0xFFFF));
     snprintf(paramValues[ParamMode], sizeof paramValues[0], "%s", kModeNames[mode]);
-    snprintf(paramValues[ParamVelocity], sizeof paramValues[0], "%s", velocity ? "On (20-80)" : "Off");
+    snprintf(paramValues[ParamVelocity], sizeof paramValues[0], "%s", velocity ? "On" : "Off");
+    snprintf(paramValues[ParamVolMin], sizeof paramValues[0], "%d", volMin);
+    snprintf(paramValues[ParamVolMax], sizeof paramValues[0], "%d", volMax);
+    snprintf(labelValues[ParamVolMin], sizeof labelValues[0], "%d", volMin);
+    snprintf(labelValues[ParamVolMax], sizeof labelValues[0], "%d", volMax);
     snprintf(labelValues[ParamMode], sizeof labelValues[0], "%s", kModeShort[mode]);
     snprintf(labelValues[ParamVelocity], sizeof labelValues[0], "%s", velocity ? "On" : "Off");
 

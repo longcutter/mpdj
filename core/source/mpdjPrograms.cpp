@@ -136,6 +136,8 @@ void programsWriteToFile(strMpdjProjectData& out)
     static_assert(2 + sizeof(mtProject.mpdjTuring) <= 18, "grooves after the Turing settings");
     out.reservedTracks[18] = mtProject.mpdjSwingGrid; // version 12
     out.reservedTracks[19] = mtProject.mpdjHumanize;
+    out.reservedTracks[20] = mtProject.mpdjTuringVolMin; // version 14
+    out.reservedTracks[21] = mtProject.mpdjTuringVolMax;
     padsWrite(out.pads);
     padColorsWrite(out.padColor);
     padDynamicsWrite(out.padDynLoss, out.padCurve);
@@ -194,6 +196,9 @@ bool programsReadFromFile(const strMpdjProjectData& in)
         mtProject.mpdjTuring = {};
     mtProject.mpdjSwingGrid = (in.version >= 12 && in.reservedTracks[18] <= 1) ? in.reservedTracks[18] : 0;
     mtProject.mpdjHumanize = (in.version >= 12 && in.reservedTracks[19] <= 12) ? in.reservedTracks[19] : 0;
+    bool volOk = in.version >= 14 && in.reservedTracks[20] <= in.reservedTracks[21] && in.reservedTracks[21] <= 100;
+    mtProject.mpdjTuringVolMin = volOk ? in.reservedTracks[20] : 20;
+    mtProject.mpdjTuringVolMax = volOk ? in.reservedTracks[21] : 50;
     tracksReadFromFile(in.version >= 2 ? &in : nullptr);
     padsRead(in.version >= 3 ? in.pads : nullptr);
     padColorsRead(in.version >= 4 ? in.padColor : nullptr);

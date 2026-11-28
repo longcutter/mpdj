@@ -101,7 +101,7 @@ static constexpr size_t kMpdjProjectDataV4Size = kMpdjProjectDataV3Size + kPads;
 static constexpr size_t kMpdjProjectDataV8Size = kMpdjProjectDataV4Size + 2 * kPads; // version 8 ended here
 static constexpr size_t kMpdjProjectDataV9Size = kMpdjProjectDataV8Size + kPads; // versions 9-12 ended here
 static_assert(sizeof(strMpdjProjectData) == kMpdjProjectDataV9Size + kPads);
-static constexpr uint8_t kMpdjProjectDataVersion = 13; // 13: pad chance (+64 bytes); // 12: swing grid + humanize in reservedTracks[18..19]; // 11: Turing Machine settings in reservedTracks[2..19] (same size); // 10: per-track swing in reservedTracks[0..1] (same size); 9: pad slices (+64 bytes); // 5 (5f-1): flags in the header; 6 (5g-6): loopSync in the slots; 7: swing (same size); 8: pad dynamics + curve (+128 bytes)
+static constexpr uint8_t kMpdjProjectDataVersion = 14; // 14: Turing Vol min / max in reservedTracks[20..21] (same size); 13: pad chance (+64 bytes); // 12: swing grid + humanize in reservedTracks[18..19]; // 11: Turing Machine settings in reservedTracks[2..19] (same size); // 10: per-track swing in reservedTracks[0..1] (same size); 9: pad slices (+64 bytes); // 5 (5f-1): flags in the header; 6 (5g-6): loopSync in the slots; 7: swing (same size); 8: pad dynamics + curve (+128 bytes)
 static constexpr uint8_t kSwingMin = 50, kSwingMax = 75; // project swing, % (50 = straight)
 
 // Slot types for the current project (mtProject.programs)

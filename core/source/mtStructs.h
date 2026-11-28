@@ -1062,6 +1062,10 @@ struct strMtProject
         uint16_t reg;
         uint32_t seed;
     } mpdjTuring = {};
+    // MPDJ (MVP, Mike 2026-11-28): Turing Velocity's volume range; block version 14,
+    // reservedTracks[20..21] (older projects: 20-50)
+    uint8_t mpdjTuringVolMin = 20;
+    uint8_t mpdjTuringVolMax = 50;
     // MPDJ (2026-11-16, grooves): the swing's grid (0 = 16ths, 1 = 8ths) and a late-only
     // humanize of 0-12 microsteps on the swung tracks; MPDJ block version 12, reservedTracks[18..19]
     uint8_t mpdjSwingGrid = 0;
