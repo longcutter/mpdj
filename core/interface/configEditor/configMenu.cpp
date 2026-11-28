@@ -25,7 +25,7 @@ constexpr uint8_t generalMenuGroupCount = 9;
 #elif defined(PLATFORM_MPC) // no USB group (USB storage / USB audio are Tracker+ hardware)
 constexpr uint8_t baseMenuGroupCount = MPDJ_QLINK_MODE4 ? 8 : 7; // + Display (2026-11-16), + Q-Links while mode 4 is on
 constexpr uint8_t projectMenuGroupCount = 10;
-constexpr uint8_t generalMenuGroupCount = 27; // MPC list: 27 items (+ Take length, Take goes to 2026-11-28) (+ Track header 2026-11-18) (+ Pad colors, Pad default color 2026-11-16) (+ Capture to 2026-11-16) (Display brightness moved to Display 2026-11-16) (no Radio region / Pads brightness since the Config clean-up; + Pattern view, 8-track column 2026-11-16); must equal the items below, extra items are silently dropped
+constexpr uint8_t generalMenuGroupCount = 28; // MPC list: 28 items (+ Take length, Take goes to, Step volume 2026-11-28) (+ Track header 2026-11-18) (+ Pad colors, Pad default color 2026-11-16) (+ Capture to 2026-11-16) (Display brightness moved to Display 2026-11-16) (no Radio region / Pads brightness since the Config clean-up; + Pattern view, 8-track column 2026-11-16); must equal the items below, extra items are silently dropped
 #elif defined(PLATFORM_IMX)
 constexpr uint8_t baseMenuGroupCount = 7;
 constexpr uint8_t projectMenuGroupCount = 10;
@@ -215,6 +215,8 @@ const strItemTypeListText setupTakeLength{ &mtConfig.general.takeLength, 4, take
 cMenuItem melTakeLength(menuGeneral, "Take length", takeLengthDesc, menuTypeItemListText, &setupTakeLength);
 const strItemTypeListText setupTakeTrack{ &mtConfig.general.takeTrack, 2, takeTrackTexts };
 cMenuItem melTakeTrack(menuGeneral, "Take goes to", takeTrackDesc, menuTypeItemListText, &setupTakeTrack);
+const strItemTypeListText setupStepVolume{ &mtConfig.general.stepVolumeRelative, 2, stepVolumeTexts };
+cMenuItem melStepVolume(menuGeneral, "Step volume", stepVolumeDesc, menuTypeItemListText, &setupStepVolume);
 const strItemTypeListTextWithAction setupMpdjBrightness{ &mtConfig.general.brightness, 10, mpdjBrightnessTexts, setDisplayBrightness };
 cMenuItem melMpdjBrightness(menuDisplay, "Brightness", mpdjBrightnessDesc, menuTypeItemListTextWithAction, &setupMpdjBrightness);
 const strItemTypeListText setupSaverOn{ &mtConfig.general.screensaver, 2, mpdjOffOnTexts };

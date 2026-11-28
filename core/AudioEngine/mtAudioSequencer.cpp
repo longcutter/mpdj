@@ -2,6 +2,7 @@
 #include "mtAudioEngine.h"
 #include "mtWavetableEnvelopes.h"
 #include "mtSequencer.h"
+#include "mpdjPrograms.h"
 #include "tempoSyncRateValues.h"
 
 using namespace mtAudioEngineConstans;
@@ -2131,15 +2132,18 @@ void playerEngine::setStepVelocity(int8_t velocity)
 uint8_t playerEngine::getMostSignificantVolume()
 {
     uint8_t localVol = 0;
+    [[maybe_unused]] bool fromStep = false; // MPDJ: the level came from the step (volume column / FX)
     if (muteState == MUTE_DISABLE)
     {
         if ((trackControlParameter[(int)controlType::sequencerMode][(int)parameterList::volume]) ||
             (trackControlParameter[(int)controlType::sequencerMode2][(int)parameterList::volume]))
         {
             localVol = currentSeqModValues.volume;
+            fromStep = true;
         }
         else if (stepVelocity >= 0)
         {
+            fromStep = true;
             localVol = (uint8_t)clamp<int>((int)stepVelocity,
                                            (int)MIN_INSTRUMENT_VOLUME,
                                            (int)MAX_INSTRUMENT_VOLUME);
@@ -2148,6 +2152,20 @@ uint8_t playerEngine::getMostSignificantVolume()
         {
             localVol = mtProject.instrument[currentInstrument_idx].volume;
         }
+#ifdef PLATFORM_MPC
+        // MPDJ (MVP, Mike 2026-11-28): a step's volume is relative to its program's volume
+        // (Config > General > Step volume, default Relative): 50 = the program's own level,
+        // so Program Parameters' Volume trims every note of the program, recorded ones too.
+        // Absolute = the Tracker's rule (a step's volume replaces the program's)
+        if (fromStep && mtConfig.general.stepVolumeRelative &&
+                 isSampleInstrument(currentInstrument_idx) && currentInstrument_idx < kSampleInstrumentsCount)
+        {
+            localVol = (uint8_t)clamp<int>(
+              ((int)localVol * mtProject.instrument[currentInstrument_idx].volume + DEFAULT_INSTRUMENT_VOLUME / 2) /
+                DEFAULT_INSTRUMENT_VOLUME,
+              (int)MIN_INSTRUMENT_VOLUME, (int)MAX_INSTRUMENT_VOLUME);
+        }
+#endif
 
         if (trackControlParameter[(int)controlType::performanceMode][(int)parameterList::volume])
         {

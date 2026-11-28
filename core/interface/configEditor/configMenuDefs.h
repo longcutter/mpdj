@@ -277,6 +277,8 @@ const char screensaverDesc[] = { "After a while with no control touched the scre
 const char screensaverTimeDesc[] = { "How long without a control touched before the screensaver starts." };
 const char screensaverKindDesc[] = { "Logo: the MPDJ logo drifting, its colour cycling. Starfield: stars flying faster with the music. Meters: the 16 tracks, master and a scope (also SHIFT+TRACK MIX)." };
 const char* const captureToTexts[] = { "Pad tracks", "Cursor track" };
+const char* const stepVolumeTexts[] = { "Absolute", "Relative" };
+const char stepVolumeDesc[] = { "Relative: a step's volume is relative to its program's volume (50 = the program's level), so Program Parameters' Volume turns down every note of the program. Absolute: the step's volume replaces it (the Tracker's rule)." };
 const char* const takeLengthTexts[] = { "1 loop", "2 loops", "4 loops", "Until STOP" };
 const char takeLengthDesc[] = { "SAMPLER + PLAY START records a take from the inputs while the pattern plays: from the next pattern start for this long." };
 const char* const takeTrackTexts[] = { "First empty track", "Cursor track" };

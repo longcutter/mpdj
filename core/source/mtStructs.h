@@ -1249,6 +1249,9 @@ struct strMtConfig
         // 3 = until STOP; where the note goes: 0 = the first empty track, 1 = the cursor's track
         uint8_t takeLength = 0;
         uint8_t takeTrack = 0;
+        // MPDJ (Mike 2026-11-28): a step's volume is 1 = relative to its program's volume
+        // (50 = the program's level; the default), 0 = absolute (the Tracker's rule)
+        uint8_t stepVolumeRelative = 1;
 #endif
     } general;
 

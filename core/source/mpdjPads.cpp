@@ -1077,7 +1077,10 @@ uint8_t padVelocityFor(int pad, uint8_t program, uint8_t velocity)
     uint8_t curve = padCurveSetting(pad) ? padCurveSetting(pad) - 1 : 1;
     int top = 100;
 #endif
-    return padVelocityScaleDyn(velocity, sequencer.getInstrumentVelo(program), curve, top, padDynamics(pad));
+    // MPDJ (Mike 2026-11-28): with relative step volume the engine scales by the program's
+    // volume, so the pad's value is relative to the default level (50)
+    uint8_t base = mtConfig.general.stepVolumeRelative ? DEFAULT_INSTRUMENT_VOLUME : sequencer.getInstrumentVelo(program);
+    return padVelocityScaleDyn(velocity, base, curve, top, padDynamics(pad));
 }
 
 uint8_t padVelocity(uint8_t program, uint8_t velocity)
@@ -1089,7 +1092,8 @@ uint8_t padVelocity(uint8_t program, uint8_t velocity)
     uint8_t curve = 1;
     int top = 100;
 #endif
-    return padVelocityScale(velocity, sequencer.getInstrumentVelo(program), curve, top);
+    uint8_t base = mtConfig.general.stepVolumeRelative ? DEFAULT_INSTRUMENT_VOLUME : sequencer.getInstrumentVelo(program);
+    return padVelocityScale(velocity, base, curve, top);
 }
 
 bool padVelocityToVolume()
