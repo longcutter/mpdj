@@ -162,6 +162,19 @@ int main(int argc, char** argv)
     if (newFileManager.flushWorkspaceSave())
         printf("workspace saved\n");
     platform.input.close(); // controller LEDs off
+    // MVP item 9: the panel keeps its last frame after MPDJ quits; say what happened
+    switch (SystemMenu::requested())
+    {
+    case SystemMenu::Exit::Restart: platform.display.showFinalMessage("Restarting MPDJ", nullptr); break;
+    case SystemMenu::Exit::SwitchToMpc:
+        platform.display.showFinalMessage("Starting the MPC app", "One moment");
+        break;
+    case SystemMenu::Exit::PowerOff: platform.display.showFinalMessage("Powering off", nullptr); break;
+    default:
+        platform.display.showFinalMessage("MPDJ stopped",
+                                          "To restart: power off and on, or ssh mpc reboot");
+        break;
+    }
     Recovery::atCleanExit();
     printf("Bye.\n");
     if (SystemMenu::requested() != SystemMenu::Exit::None)

@@ -91,6 +91,16 @@ void DisplayDriverImpl::suspend()
     }
 }
 
+void DisplayDriverImpl::showFinalMessage(const char* line1, const char* line2)
+{
+    suspend(); // no tracker frame after this one
+    fb.invalidate();
+    fb.beginFrame();
+    Visuals::drawMessage(fb.target(), line1, line2);
+    fb.present();
+    printf("display: %s / %s\n", line1 ? line1 : "", line2 ? line2 : "");
+}
+
 void DisplayDriverImpl::resume()
 {
     fb.invalidate(); // the sideload drew over everything

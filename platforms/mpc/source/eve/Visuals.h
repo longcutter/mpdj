@@ -29,6 +29,8 @@ class Visuals
     bool active() const { return on.load(); }
 
     void draw(const eve::Target& t); // render thread
+    // the quit screen (MVP item 9): a dim logo and up to two lines of text
+    static void drawMessage(const eve::Target& t, const char* line1, const char* line2);
 
   private:
     void drawLogo(const eve::Target& t, float level);

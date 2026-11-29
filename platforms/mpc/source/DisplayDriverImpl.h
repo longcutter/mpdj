@@ -31,6 +31,8 @@ class DisplayDriverImpl : public DisplayDriver
     // owns the panel; resume() repaints the whole screen.
     void suspend();
     void resume();
+    // MVP item 9: stop drawing for good and leave a message on the panel (quit)
+    void showFinalMessage(const char* line1, const char* line2);
     eve::Chip& chip() { return eveChip; }
 
     void setPowerState(bool state) override;
