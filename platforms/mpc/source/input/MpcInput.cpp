@@ -1623,6 +1623,8 @@ void MpcInput::endSliceLayer()
     if (!mpdjSliceLayerOn())
         return;
     mpdjSliceLayerSet(false);
+    if (mtInterface.isPatternScreenActive())
+        patternEditor.showTitleBarPattern();
     if (bankBeforeSlices >= 0)
     {
         padBank = bankBeforeSlices;
@@ -1986,6 +1988,7 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         }
         if (msg)
             mtPopups.show(0, msg);
+        patternEditor.showTitleBarPattern(); // the title says how to leave (MVP item 8)
         return;
     }
     if (down && padEngineHere())

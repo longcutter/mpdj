@@ -379,7 +379,7 @@ const char* mpdjSliceLayerToggle(int pad)
     if (pad < 0 || pad >= kPads)
         return nullptr;
     padName(pad, name);
-    if (s_sliceMode && pad == s_slicePad)
+    if (s_sliceMode) // MVP item 8 (Mike 2026-11-27): SHIFT + any pad leaves the layer
     {
         s_sliceMode = false;
         snprintf(msg, sizeof msg, "Slices off");
@@ -396,7 +396,8 @@ const char* mpdjSliceLayerToggle(int pad)
     }
     s_slicePad = pad;
     s_sliceMode = true;
-    snprintf(msg, sizeof msg, "Slices: %s, %d on track %d", name, ins->sliceNumber, p->track + 1);
+    snprintf(msg, sizeof msg, "Slices of %s: %d on track %d (SHIFT+pad leaves)", name, ins->sliceNumber,
+             p->track + 1);
     return msg;
 }
 

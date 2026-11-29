@@ -1,3 +1,4 @@
+#include "mpdjPads.h"
 #include "config.h"
 #include "core/interfacePopups.h"
 #include "fileManager.h"
@@ -1709,6 +1710,17 @@ void cPatternEditor::showTitleBarPattern()
         cTitlePattern[13] = 0;
     }
 
+#ifdef PLATFORM_MPC
+    if (mpdjSliceLayerOn()) // MVP item 8: say how to leave the slice layer
+    {
+        static char sliceTitle[40];
+        char name[4];
+        padName(mpdjSliceLayerPad(), name);
+        snprintf(sliceTitle, sizeof sliceTitle, "Slices %s: SHIFT+pad=exit", name);
+        titleBar->setTitle(sliceTitle);
+        return;
+    }
+#endif
     titleBar->setTitle(cTitlePattern);
 }
 
