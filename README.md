@@ -45,7 +45,7 @@
 
 ## Status
 
-**v0.1** is the first release: you can make a whole track on the MPC, start to finish, without a computer. It's early, and in active development. On an MPC One+ MPDJ:
+**v0.1** is the first release: you can make a whole track inside the machine, start to finish, without a computer. It's early, and in active development. On an MPC One+ MPDJ:
 
 - boots the tracker full screen (1280x800, the Tracker's UI scaled up), on the MPC's own sound card at 44.1 kHz with ~7 ms round trip
 - plays and edits patterns and songs, loads and plays samples from the SD card (including long streamed ones), takes audio from the MPC's inputs
