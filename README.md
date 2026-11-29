@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/hardware-MPC%20One%2B-4a4a4a?style=flat-square" alt="Hardware: MPC One+">
   <img src="https://img.shields.io/badge/MPC%20firmware-2.14-4a4a4a?style=flat-square" alt="MPC firmware 2.14">
-  <img src="https://img.shields.io/badge/status-early%20development-4a4a4a?style=flat-square" alt="Status: early development">
+  <img src="https://img.shields.io/badge/release-v0.1-4a4a4a?style=flat-square" alt="Release: v0.1">
   <img src="https://img.shields.io/badge/price-free-4a4a4a?style=flat-square" alt="Free">
 </p>
 
@@ -45,14 +45,18 @@
 
 ## Status
 
-Early and in active development. On an MPC One+ it currently:
+**v0.1** is the first release: you can make a whole track on the MPC, start to finish, without a computer. It's early, and in active development. On an MPC One+ MPDJ:
 
 - boots the tracker full screen (1280x800, the Tracker's UI scaled up), on the MPC's own sound card at 44.1 kHz with ~7 ms round trip
 - plays and edits patterns and songs, loads and plays samples from the SD card (including long streamed ones), takes audio from the MPC's inputs
 - has 64 program slots (sample or MIDI) and 16 equal tracks, each with its own sample voice
 - plays MPC-style pads: 4 banks of 16 pads, each mapped to a program and a track, velocity-sensitive with pad lights and colors; live and step recording, OVER DUB, ERASE + pad, Note Repeat, 16 Levels, Notes mode, Full Level, timing correct, choke groups, STEP SEQ
 - has its own screens for Pad Assign and Track Mute, MPC-style slicing (manual, auto, evenly, by beats) with a slice layer on the pads, Loop Sync, kits (load and save a bank's sounds and pad settings), global swing and a six-column Pattern view
-- maps the MPC's controls: transport and mode buttons with LEDs, the four Q-Links (navigation and value modes, per-screen knobs on waveform screens), the main encoder and the touchscreen
+- maps the MPC's controls: transport and mode buttons with LEDs, the four Q-Links (QL1 left / right, QL2 up / down, QL3 / QL4 their fine twins or the value; on waveform screens they pick, move and zoom the sample points), the main encoder and the touchscreen
+- monitors its inputs (Q-Link mode 4: monitor on / off / auto, level, delay and reverb sends) and records a take while the pattern plays: hold SAMPLER and press PLAY START, the take starts on the next pattern start, lands on its own track in time, one loop by default
+- renders and exports: the Song or a pattern as a stereo WAV, stems per track (after the Track Mixer fader) plus delay and reverb, Render Selection and Bounce
+- has a Turing Machine and a Drum Grid that preview on their tracks before you switch Write on, skip-back (the last minute of the input saved as a sample), and pad capture
+- starts at power-on in place of the MPC app if you like, with a System menu (+ and - held) to restart, switch to the MPC app or power off
 
 What's next: see the [Roadmap](#roadmap).
 
@@ -64,18 +68,19 @@ Polyend's factory synth engines are closed binaries for the Tracker's chip and a
 
 MPDJ is built in small versions, each tested on the MPC before it's released. The first goal is simple: make a whole track on the MPC, start to finish, without a computer.
 
-**v0.1: a whole track on the MPC**
+**v0.1: a whole track on the MPC** (released)
 - Rendering and export that work: Song as a stereo WAV, Song stems, patterns, Bounce
 - Play guitar or a synth through the MPC's inputs over the pattern, and record a take while the pattern plays (one loop by default; the take lands on its own track, in time)
 - A cleaner Q-Link layout: QL1 always moves left and right, QL2 up and down, QL3 / QL4 their fine-step twins
 - Delete files from the SD card on the MPC itself
-- Fixes from testing (skip-back trim, PROGRAM EDIT pages, Turing preview before writing, STOP as a panic button)
+- A step's volume relative to its program's volume, so Program Parameters' Volume turns down every note
+- Fixes from testing (skip-back trim, PROGRAM EDIT pages, Turing and Drum Grid preview before writing, STOP as a panic button)
 - The first tagged release with a ready-built binary
 
 **v1: smoother day to day**
 - Pads behave the same on every screen
 - Touch that selects without jumping around; more lists and sliders by touch
-- Turing Machine and Drum Grid redesigned around a Write switch
+- Turing Machine and Drum Grid laid out around their settings lists
 - More recording tools: a recording strip, loop takes
 
 **v2: new sequencing and sound tools**
@@ -97,7 +102,7 @@ The order can change as testing shows what matters most. Ideas are welcome in [D
 ## Requirements
 
 - An Akai MPC One+ on MPC firmware 2.14 with SSH access (a community SSH mod). Other MPC models are untested
-- A computer to build on (macOS or Linux) and to copy files over SSH
+- A computer to copy files over SSH (macOS or Linux; also to build MPDJ, if you don't use a release binary)
 - An SD card in the MPC for samples and projects
 
 Running MPDJ stops the MPC app while it runs and doesn't change the MPC's system partition; restarting the MPC app (or the MPC) brings everything back. Still, modifying your MPC is at your own risk and may affect its warranty.
@@ -117,16 +122,33 @@ The binary is `platforms/mpc/build/tracker-mpc`.
 
 ## Install and run
 
-Assuming the MPC answers to `ssh mpc`:
+Download `tracker-mpc` from the [latest release](../../releases/latest) (or build it, above) and check it against the sha256 on the release page: `shasum -a 256 tracker-mpc`. Then, assuming the MPC answers to `ssh mpc`:
 
 ```
 ssh mpc 'mkdir -p /media/az01-internal/mpdj "/media/MPC SDC/MPDJ"'
-scp platforms/mpc/build/tracker-mpc mpc:/media/az01-internal/mpdj/tracker-mpc
-ssh mpc 'chmod +x /media/az01-internal/mpdj/tracker-mpc && systemctl stop inmusic-mpc'
+scp tracker-mpc mpc:/media/az01-internal/mpdj/tracker-mpc
+ssh mpc 'chmod +x /media/az01-internal/mpdj/tracker-mpc'
+```
+
+**Try it once:** stop the MPC app and run MPDJ from the terminal. Ctrl+C quits; `ssh mpc 'systemctl start inmusic-mpc'` brings the MPC app back.
+
+```
+ssh mpc 'systemctl stop inmusic-mpc'
 ssh -t mpc 'cd /media/az01-internal/mpdj && ./tracker-mpc'
 ```
 
-Ctrl+C quits. Start the MPC app again with `ssh mpc 'systemctl start inmusic-mpc'`. MPDJ's files (samples, projects) live in `MPDJ` on the SD card.
+**Start MPDJ at power-on** (optional): copy the startup script over and install it. The MPC shows its own splash for a few seconds, then MPDJ takes over. If MPDJ fails to start three times in a row, or crashes, the MPC app starts instead.
+
+```
+scp platforms/mpc/boot/mpdj-install.sh mpc:/media/az01-internal/mpdj/
+ssh mpc 'sh /media/az01-internal/mpdj/mpdj-install.sh install'
+```
+
+While MPDJ runs, hold **+** and **-** together for about a second to open the System menu: restart MPDJ, switch to the MPC app, power off, or choose what starts at power-on. `sh mpdj-install.sh uninstall` puts the MPC's own start-up back; `status` shows what's installed.
+
+To update MPDJ later: `ssh mpc 'systemctl stop mpdj'`, copy the new `tracker-mpc` over as above, then `ssh mpc reboot`.
+
+MPDJ's files (samples, projects, exports) live in `MPDJ` on the SD card.
 
 ## Repository
 
