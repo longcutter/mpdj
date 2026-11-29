@@ -152,6 +152,8 @@ class audioEngine
     // stop it (no envelope release); the next note on the track plays normally
     static constexpr float kChokeMs = 5.0f;
     void chokeTrack(uint8_t track, float ms = kChokeMs);
+    // MVP item 10: empty the delay line and the reverb (the sends stay as they are)
+    void mpdjClearTails();
     void setPassEnvelope(uint8_t state);
     void blockDelayRefresh();
     void unblockDelayRefresh();

@@ -245,7 +245,9 @@ class MpcInput
     int padBank = 0;            // 0..3 = banks A-D (grid: Tracker pad columns 0-3, 4-7, 8-11; D = C)
     int bankBeforeNotes = -1;   // the bank to return to when Notes mode ends (5b-8 follow-up)
     int bankBeforeSlices = -1;  // the same for the slice layer (5g-4)
-    void endSliceLayer();       // slice layer off, back to the earlier bank
+    void endSliceLayer();
+    void stopPanic(); // MVP item 10
+    uint32_t lastPanicMs = 0;       // slice layer off, back to the earlier bank
     bool padGrid = false;       // 16 LEVELS: the Pattern screen's pads drive the 4x12 grid
     bool repeatHeld = false;    // NOTE REPEAT held (5b-7a)
     bool repeatLatched = false; // SHIFT+NOTE REPEAT latch (5b-7a)

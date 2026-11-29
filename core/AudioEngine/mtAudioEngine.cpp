@@ -1608,6 +1608,14 @@ void audioEngine::chokeTrack(uint8_t track, float ms)
         instrumentPlayer[track].chokeCut(ms);
 }
 
+void audioEngine::mpdjClearTails()
+{
+    AudioNoInterrupts();
+    delay->clear();
+    polyverb->reset();
+    AudioInterrupts();
+}
+
 void playerEngine::chokeCut(float ms)
 {
     float n = ms * (AUDIO_SAMPLE_RATE_EXACT / 1000.0f);

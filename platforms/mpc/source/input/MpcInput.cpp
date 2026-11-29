@@ -1,3 +1,4 @@
+#include "mtMidi.h"
 #include "mpdjLoopSync.h"
 #include "MpcInput.h"
 
@@ -1345,6 +1346,8 @@ void MpcInput::onButton(uint8_t note, bool down)
         case Act::Stop:
             if (playing)
                 tapButton(interfaceButtonPlay, 1); // the Tracker's Play toggles
+            else
+                stopPanic(); // MVP item 10
             break;
 
         case Act::Minus: tapWithShift(interfaceButtonDelete); break;
@@ -1616,6 +1619,33 @@ void MpcInput::pollLevels()
         mpdjLevelsSet(false); // BROWSE, MAIN, any other screen
     if (mpdjSliceLayerOn() && !mtInterface.isPatternScreenActive() && !mtInterface.isPadAssignScreenActive())
         endSliceLayer(); // 5g-4: leaving the Pattern screen ends the slice layer
+}
+
+// MVP item 10 (Mike 2026-11-27): STOP while stopped = panic. Second press (the first
+// one stopped playback, or nothing played): every sample voice fades out in 5 ms.
+// Another press within 2 s: also the delay and reverb tails, and MIDI All Sound Off +
+// All Notes Off (CC 120 / 123) on all 16 channels.
+void MpcInput::stopPanic()
+{
+    uint32_t now = platform.getTimer()->millis();
+    bool again = lastPanicMs && now - lastPanicMs < 2000;
+    lastPanicMs = now;
+    for (int t = 0; t < audioEngine::kVoices; t++)
+        engine.chokeTrack((uint8_t)t);
+    if (!again)
+    {
+        mtPopups.show(0, "All sounds cut (STOP again: tails + MIDI)");
+        return;
+    }
+    engine.mpdjClearTails();
+    for (uint8_t ch = 1; ch <= 16; ch++)
+    {
+        sendCC(120, 0, ch, false);
+        sendCC(123, 0, ch, false);
+    }
+    lastPanicMs = 0;
+    mtPopups.show(0, "Tails cleared, MIDI all notes off");
+    printf("input: STOP panic: voices, tails, MIDI notes off\n");
 }
 
 void MpcInput::endSliceLayer()
