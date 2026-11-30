@@ -1923,22 +1923,26 @@ bool MpcInput::padMapElsewhere() const
 // Automation), Sample Playback and the Sample Editor a pad hit opens the pad's program
 // there, through the same path as the SHIFT program list (the Tracker's Instrument
 // button held, the program set, released). Not in Notes mode (the pads are notes of the
-// open program). The Sample Editor keeps an edit that isn't applied / undone yet
-void MpcInput::selectPadProgram(int pad)
+// open program). On the Sample Editor an applied edit is written into the old program
+// first ("Saving", the Tracker's own program-list path: cancelGlobalPopups ->
+// importSampleFromSampleEditor -> reloadOnEndSaving), as when leaving the screen.
+// Returns false when the hit shouldn't play: it started that save, or one is running
+// (the samples are being reloaded)
+bool MpcInput::selectPadProgram(int pad)
 {
+    bool editor = mtInterface.isSampleEditorScreenActive();
+    if (editor && sampleEditor.reloadOnEndSaving)
+        return false;
     if (!onProgramScreen() || mpdjNotesOn())
-        return;
+        return true;
     const strPadSlot* p = padSlot(pad);
     if (!p || p->program == kPadNoProgram || p->program == mtProject.values.lastUsedInstrument)
-        return;
-    if (mtInterface.isSampleEditorScreenActive() && sampleEditor.confirmedDataIsChanged)
-    {
-        mtPopups.show(0, "Apply or undo the edit first");
-        return;
-    }
+        return true;
+    bool saving = editor && sampleEditor.confirmedDataIsChanged;
     buttons->press(interfaceButtonInstr);
     mtProject.values.lastUsedInstrument = p->program;
     buttons->release(interfaceButtonInstr);
+    return !saving;
 }
 
 // Edit mode (REC + stopped, or REC alone while playing; 5b-4c): the pad's hit
@@ -2068,7 +2072,8 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         if (!n)
             return;
         int pad = padIndex(padBank, n);
-        selectPadProgram(pad);
+        if (!selectPadProgram(pad))
+            return; // the Sample Editor is saving an applied edit
         enginePadHeld[note] = (int8_t)pad;
         lastEngineNote = note;
         bool levels = mpdjLevelsOn(), slices = mpdjSliceLayerOn();

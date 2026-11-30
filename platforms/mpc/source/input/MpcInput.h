@@ -54,7 +54,7 @@ class MpcInput
     // own pad job; on Program Edit / Sample Playback / Sample Editor a hit also
     // makes the pad's program the one being edited
     bool padMapElsewhere() const;
-    void selectPadProgram(int pad);
+    bool selectPadProgram(int pad); // false: don't play this hit (the Sample Editor saves)
     void onRelative(uint8_t cc, uint8_t value);
     void tapButton(int trackerButton, int times);
     void tapWithShift(int trackerButton);
