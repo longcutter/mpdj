@@ -1786,6 +1786,50 @@ void cSongEditor::mpdjUndo()
 {
     functUndo();
 }
+
+const char* cSongEditor::mpdjCopy()
+{
+    if (isBusy)
+        return nullptr;
+    if (!editMode)
+        return "Copy: Song edit mode first (REC)";
+    if (selectedPlace != 0 && selectedPlace != 1)
+        return "Copy: pick the grid or the pattern list";
+    functCopy();
+    static char msg[48]; // the popup keeps the pointer
+    const song_selection_t& c = copyCurrentData;
+    int slots = c.patternSelectionLength, tracks = c.trackSelectionLength;
+    if (selectedPlace == 1)
+        snprintf(msg, sizeof msg, "Copied slot %d (all tracks)", c.startSongPosition + 1);
+    else if (tracks <= 1)
+        snprintf(msg, sizeof msg, "Copied %d slot%s, track %d", slots, slots == 1 ? "" : "s", c.startTrack + 1);
+    else
+        snprintf(msg, sizeof msg, "Copied %d slot%s, tracks %d-%d", slots, slots == 1 ? "" : "s",
+                 c.startTrack + 1, c.startTrack + tracks);
+    return msg;
+}
+
+const char* cSongEditor::mpdjPaste()
+{
+    if (isBusy)
+        return nullptr;
+    if (!editMode)
+        return "Paste: Song edit mode first (REC)";
+    if (selectedPlace != 0 && selectedPlace != 1)
+        return "Paste: pick the grid or the pattern list";
+    // the Tracker's paste on the list ran without a copy (copyElementMax 0, then a
+    // division by it in refreshCopyPasting)
+    if (!isSomethingCopied || copyCurrentData.patternSelectionLength == 0)
+        return "Nothing copied (COPY first)";
+    functPaste();
+    if (!isCopyingInProgress || copyElementMax == 0)
+    {
+        isBusy = 0;
+        isCopyingInProgress = 0;
+        return "Nothing to paste here";
+    }
+    return nullptr; // the Copying progress popup shows it
+}
 #endif
 
 // MPDJ (touch, 2026-11-16): a tap on the pattern list selects that song slot (the list

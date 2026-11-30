@@ -69,6 +69,12 @@ class cSongEditor : public ModuleBase
     void mpdjShowSwing();
     void mpdjChangeSwing(int delta);
     void mpdjUndo();
+    // v1 (Mike 2026-11-29: copy / paste didn't work on the Song screen): COPY = copy, ENCODER
+    // PUSH = paste, as on the Pattern screen (SHIFT+COPY is DELETE on the MPC, so the Tracker's
+    // Shift+Copy paste was out of reach). Both need Song edit mode (REC), as the Tracker's.
+    // Return the popup text
+    const char* mpdjCopy();
+    const char* mpdjPaste();
 #endif
 
     hControl label[8] = { -1 };

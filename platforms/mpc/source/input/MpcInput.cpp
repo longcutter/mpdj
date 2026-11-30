@@ -1364,6 +1364,12 @@ void MpcInput::onButton(uint8_t note, bool down)
                 break; // held for COPY + pad (5d-4)
             if (mpcShift)
                 tapWithShift(interfaceButtonDelete); // DELETE label: remove selected steps
+            else if (mtInterface.isSongScreenActive())
+            {
+                // v1 (Mike 2026-11-29): the Song screen's copy, with a popup
+                if (const char* msg = songEditor.mpdjCopy())
+                    mtPopups.show(0, msg);
+            }
             else
                 hold = m->trackerButton;
             break;
@@ -1418,6 +1424,12 @@ void MpcInput::onButton(uint8_t note, bool down)
                 cPatternEditor::keyboardManager.confirmKey(); // the keyboard: type the selected key
             else if (onPattern)
                 tapWithShift(interfaceButtonCopy); // paste
+            else if (mtInterface.isSongScreenActive())
+            {
+                // v1 (Mike 2026-11-29): paste on the Song screen too (ENCODER PUSH did nothing there)
+                if (const char* msg = songEditor.mpdjPaste())
+                    mtPopups.show(0, msg);
+            }
             else
                 hold = interfaceButtonMiniMiddle; // the Tracker Mini's Enter: open, load, select, confirm
             break;
