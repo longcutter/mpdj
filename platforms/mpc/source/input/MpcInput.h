@@ -274,5 +274,12 @@ class MpcInput
     bool stepSeq = false;       // STEP SEQ (5f-4): pads = 16 rows of the sound's track
     void showStepSeqPopup();
     int8_t erasePadHeld[128]; // ERASE + pad (5f-3): the pad index held, -1 none
+    // v1 item 2: a pad cleared by ERASE + pad (stopped) is one Pad Assign undo step; the
+    // Pattern screen's next UNDO (then SHIFT+UNDO) takes it back while the pattern and the
+    // pad map are as they were. 0 none, 1 = UNDO undoes it, 2 = SHIFT+UNDO redoes it
+    uint32_t padClearSerial = 0;
+    uint8_t padClearState = 0;
+    bool padClearPatternSame();
+    void padClearRemember();
     int8_t buttonHeld[128];     // MPC button note -> Tracker button sent on press
 };

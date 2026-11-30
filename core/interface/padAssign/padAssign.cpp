@@ -105,12 +105,14 @@ struct UndoStep
     int16_t pad = -1;
     uint8_t param = 0;
     bool open = false; // still merging encoder turns
+    uint32_t serial = 0; // v1 item 2: names a step recorded elsewhere (recordStep)
     char what[40];
 };
 
 constexpr int kUndoSteps = 16;
 UndoStep undoSteps[kUndoSteps];
 int undoCount = 0, undoPos = 0; // steps [0, undoPos) can be undone, [undoPos, undoCount) redone
+uint32_t nextSerial = 0;
 
 // file manager work an undo / redo started: finish it in update()
 enum class FmJob : uint8_t
@@ -145,13 +147,33 @@ void closeOpenStep()
 } // namespace
 } // namespace
 
-void cPadAssign::recordStep(const strPadMap& before, const char* what)
+uint32_t cPadAssign::recordStep(const strPadMap& before, const char* what)
 {
     closeOpenStep();
     UndoStep& u = pushStep();
     u.before = before;
     u.after = mtProject.pads;
+    u.serial = ++nextSerial;
     snprintf(u.what, sizeof u.what, "%s", what);
+    return u.serial;
+}
+
+// v1 item 2: the Pattern screen's UNDO takes back a pad clear made there, but only while
+// that step is next in line and the pad map is still as it left it
+bool cPadAssign::canUndoStep(uint32_t serial)
+{
+    if (!serial || fmJob != FmJob::None || undoPos == 0)
+        return false;
+    const UndoStep& u = undoSteps[undoPos - 1];
+    return u.serial == serial && memcmp(&u.after, &mtProject.pads, sizeof u.after) == 0;
+}
+
+bool cPadAssign::canRedoStep(uint32_t serial)
+{
+    if (!serial || fmJob != FmJob::None || undoPos == undoCount)
+        return false;
+    const UndoStep& u = undoSteps[undoPos];
+    return u.serial == serial && memcmp(&u.before, &mtProject.pads, sizeof u.before) == 0;
 }
 
 namespace
@@ -682,7 +704,8 @@ const char* cPadAssign::undo()
     newFileManager.setProjectStructChanged();
     if (u.pad >= 0)
         selPad = u.pad;
-    refresh();
+    if (mtInterface.isPadAssignScreenActive())
+        refresh(); // v1 item 2: also called from the Pattern screen
     snprintf(undoMsg, sizeof undoMsg, "Undo: %s", u.what);
     return undoMsg;
 }
@@ -713,7 +736,8 @@ const char* cPadAssign::redo()
     newFileManager.setProjectStructChanged();
     if (u.pad >= 0)
         selPad = u.pad;
-    refresh();
+    if (mtInterface.isPadAssignScreenActive())
+        refresh();
     snprintf(undoMsg, sizeof undoMsg, "Redo: %s", u.what);
     return undoMsg;
 }

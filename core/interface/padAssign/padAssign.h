@@ -61,8 +61,12 @@ class cPadAssign : public ModuleBase
     // 5d-6: UNDO / SHIFT+UNDO on Pad Assign; return a popup message
     const char* undo();
     const char* redo();
-    // a pad-map change made elsewhere (slice layer to bank): one undo step here
-    static void recordStep(const strPadMap& before, const char* what);
+    // a pad-map change made elsewhere (slice layer to bank, ERASE + pad): one undo step
+    // here; returns its serial. canUndoStep / canRedoStep: that step is the next to undo /
+    // redo and the pad map is as it left it (the Pattern screen's UNDO, v1 item 2)
+    static uint32_t recordStep(const strPadMap& before, const char* what);
+    static bool canUndoStep(uint32_t serial);
+    static bool canRedoStep(uint32_t serial);
 
     void refresh();
 

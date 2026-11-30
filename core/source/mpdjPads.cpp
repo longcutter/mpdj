@@ -1722,6 +1722,35 @@ void mpdjEraseTick(int row)
     }
 }
 
+// ---- v1 item 2: ERASE + pad, stopped = clear the pad's assignment -------------
+bool mpdjEraseClears() { return !sequencer.isPlay() && !s_notesMode && !s_sliceMode && !s_levelsMode; }
+
+const char* mpdjPadClear(int pad, const char** line2)
+{
+    static char msg[40], msg2[48]; // popups keep the pointers
+    if (pad < 0 || pad >= kPads)
+        return nullptr;
+    strPadSlot& p = mtProject.pads.pad[pad];
+    char name[4];
+    padName(pad, name);
+    if (p.program == kPadNoProgram)
+    {
+        snprintf(msg, sizeof msg, "%s has no program", name);
+        if (line2)
+            *line2 = nullptr;
+        return msg;
+    }
+    int program = p.program;
+    p.program = kPadNoProgram;
+    mtProject.pads.slice[pad] = 0;
+    newFileManager.setProjectStructChanged();
+    snprintf(msg, sizeof msg, "%s cleared (UNDO brings it back)", name);
+    snprintf(msg2, sizeof msg2, "Program %02d and its hits stay", program + 1);
+    if (line2)
+        *line2 = msg2;
+    return msg;
+}
+
 // ---- STEP SEQ (5f-4) -----------------------------------------------------------
 static int s_stepPad = -1;
 

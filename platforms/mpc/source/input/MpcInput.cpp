@@ -1449,6 +1449,19 @@ void MpcInput::onButton(uint8_t note, bool down)
                     tapButton(interfaceButton3, 1);
                 break;
             }
+            // v1 item 2: a pad cleared on the Pattern screen comes back with the next UNDO there
+            // (SHIFT+UNDO clears it again) while nothing else changed since
+            if (onPattern && padClearState == (mpcShift ? 2 : 1) && padClearPatternSame() &&
+                (mpcShift ? cPadAssign::canRedoStep(padClearSerial) : cPadAssign::canUndoStep(padClearSerial)))
+            {
+                const char* msg = mpcShift ? padAssign.redo() : padAssign.undo();
+                mtPopups.show(0, msg);
+                if (trace)
+                    printf("input: %s\n", msg);
+                padClearState = mpcShift ? 1 : 2;
+                break;
+            }
+            padClearState = 0;
             // the pattern's undo / redo, on the Pattern screen and (v1, Mike 2026-11-29: a hit
             // recorded from another screen) every screen without an undo of its own
             {
@@ -2072,7 +2085,31 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         {
             int pad = padIndex(padBank, n);
             erasePadHeld[note & 127] = (int8_t)pad;
-            if (const char* msg = mpdjErasePadDown(pad))
+            if (mpdjEraseClears())
+            {
+                // v1 item 2 (Mike 2026-11-27): stopped = clear the pad's assignment; the pad
+                // goes dark, its program and hits stay. UNDO: Pad Assign's, and the Pattern
+                // screen's next UNDO (Mike 2026-11-30: both)
+                strPadMap before = mtProject.pads;
+                const char* line2 = nullptr;
+                const char* msg = mpdjPadClear(pad, &line2);
+                if (memcmp(&before, &mtProject.pads, sizeof before) != 0)
+                {
+                    char what[24];
+                    padName(pad, what);
+                    strcat(what, " cleared");
+                    padClearSerial = cPadAssign::recordStep(before, what);
+                    padClearState = 1;
+                    padClearRemember();
+                }
+                if (msg && line2)
+                    mtPopups.show(0, msg, line2);
+                else if (msg)
+                    mtPopups.show(0, msg);
+                if (trace && msg)
+                    printf("input: %s%s%s\n", msg, line2 ? " / " : "", line2 ? line2 : "");
+            }
+            else if (const char* msg = mpdjErasePadDown(pad))
                 mtPopups.show(0, msg);
         }
         return;
@@ -2235,6 +2272,20 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         printf("input: pad %d (bank %c) -> tracker pad %d\n", n, 'A' + padBank, idx);
     padHeld[note] = (int8_t)idx;
     pads->press(idx);
+}
+
+// v1 item 2: the pattern as it was when a pad was cleared (UNDO only takes the clear back
+// while the pattern is unchanged: otherwise UNDO is the pattern's, as before)
+namespace
+{
+Sequencer::strPattern padClearPattern;
+}
+
+void MpcInput::padClearRemember() { padClearPattern = *sequencer.getActualPattern(); }
+
+bool MpcInput::padClearPatternSame()
+{
+    return memcmp(&padClearPattern, sequencer.getActualPattern(), sizeof padClearPattern) == 0;
 }
 
 void MpcInput::tapButton(int trackerButton, int times)

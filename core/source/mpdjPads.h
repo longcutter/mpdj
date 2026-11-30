@@ -205,6 +205,15 @@ const char* mpdjErasePadDown(int pad);
 void mpdjErasePadUp(int pad);
 void mpdjEraseEnd(); // ERASE released
 void mpdjEraseTick(int row); // audio thread, before the row plays
+// v1 item 2 (Mike 2026-11-27 / 30): stopped, ERASE + a pad-map pad clears the
+// pad's assignment instead (mpdjEraseClears: not in Notes mode, the slice layer
+// or 16 Levels, which have no assignment to clear). mpdjPadClear sets the
+// pad's program to none and its slice to whole; track, mode, group, color and
+// the rest stay, so a new program takes them. The program keeps its slot and
+// its hits stay in the pattern. Returns a popup text (line 2 in *line2, or
+// nullptr); a pad with no program is left alone ("A01 has no program").
+bool mpdjEraseClears();
+const char* mpdjPadClear(int pad, const char** line2);
 
 // STEP SEQ (5f-4): an x0x step sequencer for one sound = a pad-map pad (the
 // last pad hit until one is picked). Toggle = add the sound at `row` (one
