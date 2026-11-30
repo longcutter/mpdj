@@ -150,6 +150,7 @@ constexpr uint8_t kNoteErase = 9;
 constexpr uint8_t kNoteMenu = 123;
 constexpr uint8_t kNoteSampler = 125;
 constexpr uint8_t kNotePlayStart = 83;
+constexpr uint8_t kNoteRec = 73, kNotePlay = 82;
 MpcInput* s_input = nullptr; // for Config's Show visuals now
 
 // MPC pad note (bank A layout) -> pad number 1..16 (1 = bottom left).
@@ -1069,6 +1070,36 @@ void MpcInput::onButton(uint8_t note, bool down)
             tapButton(interfaceButtonSampleRec, 1);
         return;
     }
+    // v1 (Mike 2026-11-29: transport the same on every screen): off the Pattern screen
+    // (its editor does REC + PLAY itself) and the Sample Recorder (REC records there) REC
+    // is MPDJ's. Held + PLAY START / PLAY = live REC, as on the Pattern screen; REC while
+    // recording = recording off, playback goes on (the Pattern screen's rule); a plain REC
+    // tap does the screen's own REC job on the release (Song edit mode, Track Mixer names)
+    if (note == kNoteRec && down && recHere())
+    {
+        recHeld = true;
+        recCombo = false;
+        if (sequencer.isRec())
+        {
+            recCombo = true;
+            sequencer.recEnable(false);
+            patternEditor.editMode = 0;
+        }
+        return;
+    }
+    if (note == kNoteRec && !down && recHeld)
+    {
+        recHeld = false;
+        if (!recCombo)
+            tapButton(interfaceButtonRec, 1);
+        return;
+    }
+    if (down && recHeld && (note == kNotePlayStart || note == kNotePlay))
+    {
+        recCombo = true;
+        liveRecHere();
+        return;
+    }
     if (down && note == kNotePlayStart && samplerHeld)
     {
         samplerCombo = true;
@@ -1639,6 +1670,37 @@ void MpcInput::pollLevels()
         mpdjLevelsSet(false); // BROWSE, MAIN, any other screen
     if (mpdjSliceLayerOn() && !mtInterface.isPatternScreenActive() && !mtInterface.isPadAssignScreenActive())
         endSliceLayer(); // 5g-4: leaving the Pattern screen ends the slice layer
+}
+
+bool MpcInput::recHere() const
+{
+    return !mtInterface.isPatternScreenActive() && !mtInterface.isSampleRecorderScreenActive();
+}
+
+// v1: live REC from any screen, as REC + PLAY on the Pattern screen (fPatternEdit's
+// functPlayAction): stopped = recStart (Config's pre-roll count-in and its popup, then the
+// pattern plays); playing = recording on. The Song screen plays the song (PLAY START's job
+// there) with recording on, no count-in
+void MpcInput::liveRecHere()
+{
+    bool song = mtInterface.isSongScreenActive();
+    if (sequencer.isPlay())
+        sequencer.recEnable(true);
+    else if (song)
+    {
+        releaseCoreShift();
+        tapButton(interfaceButtonPlay, 1);
+        sequencer.recEnable(true);
+    }
+    else
+    {
+        sequencer.recStart();
+        if (!sequencer.isSetInternalClock())
+            mtPopups.show(0, "Live rec on external clock ready");
+    }
+    patternEditor.editMode = 0;
+    if (trace)
+        printf("input: live REC from another screen (%s)\n", song ? "song" : "pattern");
 }
 
 // MVP item 10 (Mike 2026-11-27): STOP while stopped = panic. Second press (the first
@@ -3832,7 +3894,7 @@ void MpcInput::pollButtonLeds()
 
     bool rec = onSong ? songEditor.editMode : patternEditor.editMode;
     set(82, when(playing));                                                // PLAY
-    set(73, when(rec));                                                    // REC
+    set(73, when(rec || sequencer.isRec())); // REC (v1: lit while recording too)
     set(67, !onPattern ? Lit::NotAvailable : when(noteDown[67]));          // UNDO
     set(6, mtInterface.isSampleEditorScreenActive() ? Lit::ActiveRed       // SAMPLE EDIT
            : when(mtInterface.isSamplePlayerScreenActive()));

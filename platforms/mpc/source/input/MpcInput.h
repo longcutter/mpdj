@@ -154,6 +154,7 @@ class MpcInput
     void inputMonitorPopup(const char* line2);
     uint8_t monitorMuteSet = 0xFF; // the lineInMute this code last set (0xFF = not yet)
     bool samplerHeld = false, samplerCombo = false; // MVP item 3: SAMPLER + PLAY START = take
+    bool recHeld = false, recCombo = false; // v1: REC + PLAY START on every screen (recHere)
     int mixerChannel = 0;   // the mixer pages' channel for QL2 / QL4 (0-7)
 
     // ---- per-screen Q-Link maps (build step 2b): Sample Playback and the Sample
@@ -252,6 +253,8 @@ class MpcInput
     int bankBeforeSlices = -1;  // the same for the slice layer (5g-4)
     void endSliceLayer();
     void stopPanic(); // MVP item 10
+    bool recHere() const;    // v1: MPDJ handles REC on this screen (not the Pattern screen / Sample Recorder)
+    void liveRecHere();      // v1: REC + PLAY START / PLAY off the Pattern screen
     uint32_t lastPanicMs = 0;       // slice layer off, back to the earlier bank
     bool padGrid = false;       // 16 LEVELS: the Pattern screen's pads drive the 4x12 grid
     bool repeatHeld = false;    // NOTE REPEAT held (5b-7a)
