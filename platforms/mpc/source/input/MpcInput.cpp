@@ -714,9 +714,9 @@ void MpcInput::pollPadLights()
         }
         return;
     }
-    // 5d-1: the plain pad map on Pad Assign; also on the Song screen (Mike 2026-11-22: play
-    // along with the song on the selected bank)
-    bool onAssign = mtInterface.isPadAssignScreenActive() || mtInterface.isSongScreenActive();
+    // 5d-1: the plain pad map on Pad Assign; also on every other screen whose pads play
+    // the pad map (the Song screen since 2026-11-22; v1 item 1b: all of them)
+    bool onAssign = mtInterface.isPadAssignScreenActive() || padMapElsewhere();
     bool show = setting != 0 && (mtInterface.isPatternScreenActive() || onAssign);
     float base = setting == 1 ? 0.05f : 0.10f, top = setting == 1 ? 0.40f : 1.0f;
     bool notes = mpdjNotesOn() && !onAssign, levels = mpdjLevelsOn() && !onAssign;
@@ -3817,7 +3817,7 @@ void MpcInput::pollButtonLeds()
     // map a bank whose pads hold programs is dim and an empty one dark (Notes
     // mode / 16 Levels: every bank plays, so all dim)
     bool padMapHere = (onPattern && !padGrid && !mpdjNotesOn() && !mpdjLevelsOn()) ||
-                      mtInterface.isPadAssignScreenActive();
+                      mtInterface.isPadAssignScreenActive() || padMapElsewhere(); // v1 item 1b
     for (int b = 0; b < 4; b++)
     {
         Lit lit = when(padBank == b);
