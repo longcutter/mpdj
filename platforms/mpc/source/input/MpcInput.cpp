@@ -719,8 +719,13 @@ void MpcInput::pollPadLights()
     bool onAssign = mtInterface.isPadAssignScreenActive() || padMapElsewhere();
     bool show = setting != 0 && (mtInterface.isPatternScreenActive() || onAssign);
     float base = setting == 1 ? 0.05f : 0.10f, top = setting == 1 ? 0.40f : 1.0f;
-    bool notes = mpdjNotesOn() && !onAssign, levels = mpdjLevelsOn() && !onAssign;
-    bool slices = mpdjSliceLayerOn() && !onAssign;
+    // Pad Assign shows the plain pad map; the other pad-map screens follow Notes mode (1c)
+    bool plain = mtInterface.isPadAssignScreenActive();
+    bool program = onProgramScreen() && !plain;
+    bool notes = mpdjNotesOn() && !plain, levels = mpdjLevelsOn() && !plain;
+    bool slices = mpdjSliceLayerOn() && !plain;
+    if (notes && program)
+        mpdjNotesProgram(mtProject.values.lastUsedInstrument);
     int rootPc = mtProject.values.padBoardRootNote % 12;
     static const uint8_t kRootRed[3] = { 127, 0, 0 };
     static const uint8_t kNoteWhite[3] = { 110, 110, 110 };
@@ -729,8 +734,8 @@ void MpcInput::pollPadLights()
         int pad = padBank * 16 + n;
         strPadSlot slot;
         uint8_t vel;
-        bool have = onAssign ? (padSlot(pad) != nullptr) : mpdjPadLightSlot(pad, &slot, &vel);
-        if (onAssign && have)
+        bool have = plain ? (padSlot(pad) != nullptr) : mpdjPadLightSlot(pad, &slot, &vel);
+        if (plain && have)
             slot = *padSlot(pad);
         if (!show || !have || slot.program == kPadNoProgram ||
             programType(slot.program) == kProgramEmpty)
@@ -767,6 +772,7 @@ void MpcInput::pollPadLights()
             k = base + (top - base) * 0.4f * (n + 1) / 16.0f; // 16 Levels: a ramp, pad 1 dimmest
         setPadLed(n, (uint8_t)(c[0] * k + 0.5f), (uint8_t)(c[1] * k + 0.5f), (uint8_t)(c[2] * k + 0.5f));
     }
+    mpdjNotesProgram(-1);
 }
 
 void MpcInput::pollMidi()
@@ -1151,7 +1157,8 @@ void MpcInput::onButton(uint8_t note, bool down)
         {
             levelsHeld = false;
             // on the generator screens 16 LEVELS is only the key gesture's modifier
-            if (!levelsTurned && !mtInterface.isGeneratorScreenActive())
+            // 16 Levels is the Pattern screen's (v1 item 1c: elsewhere 16 LEVELS alone does nothing)
+            if (!levelsTurned && mtInterface.isPatternScreenActive())
                 toggleLevels();
         }
         if (note == kNoteNoteRepeat && repeatHeld)
@@ -1426,7 +1433,8 @@ void MpcInput::onButton(uint8_t note, bool down)
         case Act::PadGrid:
             if (mpcShift)
             {
-                // SHIFT+16 LEVELS: Notes mode on / off (5b-8a)
+                // SHIFT+16 LEVELS: Notes mode on / off (5b-8a); any pad-map screen (v1 1c)
+                closeProgramPicker(); // SHIFT held on a program screen opened the list
                 releaseCoreShift();
                 endSliceLayer(); // 5g-4: the slice layer gives way
                 mpdjNotesSet(!mpdjNotesOn());
@@ -1703,7 +1711,11 @@ void MpcInput::showNotesPopup()
     mpdjSetCursorTrack(patternEditor.trackerPattern.actualTrack);
     strPadSlot slot;
     static char msg[48]; // the popup keeps the pointer
-    if (!mpdjNotesSource(&slot))
+    if (onProgramScreen())
+        mpdjNotesProgram(mtProject.values.lastUsedInstrument); // v1 1c: the open program
+    bool have = mpdjNotesSource(&slot);
+    mpdjNotesProgram(-1);
+    if (!have)
         snprintf(msg, sizeof msg, "Notes: no program");
     else
         snprintf(msg, sizeof msg, "Notes: %02d on track %d, root %s", slot.program + 1, slot.track + 1,
@@ -1974,8 +1986,9 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
     if (down && !mpcShift && padMapElsewhere())
     {
         // v1 item 1 (Mike 2026-11-29; the Song screen since 2026-11-22): the selected
-        // bank's pads play as on the Pattern screen's pad map (Notes mode, 16 Levels, the
-        // slice layer don't apply here), so you can play along; live REC writes as there.
+        // bank's pads play as on the Pattern screen's pad map, so you can play along; live
+        // REC writes as there. Notes mode too (1c); on a program screen it plays the open
+        // program. 16 Levels and the slice layer are the Pattern screen's only.
         // Was: the Tracker's 4x12 grid (the open program at the grid's pitches)
         int n = padNumber(note);
         if (!n)
@@ -1984,12 +1997,12 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         selectPadProgram(pad);
         enginePadHeld[note] = (int8_t)pad;
         lastEngineNote = note;
-        bool notes = mpdjNotesOn(), levels = mpdjLevelsOn(), slices = mpdjSliceLayerOn();
-        mpdjNotesSet(false);
+        bool levels = mpdjLevelsOn(), slices = mpdjSliceLayerOn();
         mpdjLevelsSet(false);
         mpdjSliceLayerSet(false);
+        mpdjNotesProgram(onProgramScreen() ? mtProject.values.lastUsedInstrument : -1);
         const char* msg = mpdjPadPress(pad, velocity);
-        mpdjNotesSet(notes);
+        mpdjNotesProgram(-1);
         mpdjLevelsSet(levels);
         mpdjSliceLayerSet(slices);
         if (msg)
@@ -3817,7 +3830,7 @@ void MpcInput::pollButtonLeds()
     // map a bank whose pads hold programs is dim and an empty one dark (Notes
     // mode / 16 Levels: every bank plays, so all dim)
     bool padMapHere = (onPattern && !padGrid && !mpdjNotesOn() && !mpdjLevelsOn()) ||
-                      mtInterface.isPadAssignScreenActive() || padMapElsewhere(); // v1 item 1b
+                      mtInterface.isPadAssignScreenActive() || (padMapElsewhere() && !mpdjNotesOn()); // v1 1b / 1c
     for (int b = 0; b < 4; b++)
     {
         Lit lit = when(padBank == b);

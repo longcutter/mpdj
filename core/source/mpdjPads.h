@@ -247,6 +247,9 @@ int mpdjNotesNote(int pad);
 bool mpdjNotesSource(strPadSlot* out); // false: nothing to play
 const char* mpdjNotesPress(int pad, uint8_t velocity);
 void mpdjSetCursorTrack(int track);
+// v1 item 1c: on a program screen (Program Edit, Sample Playback, Sample Editor) Notes mode
+// plays the open program on its track (mpdjProgramTrack), whatever Config says; -1 = off
+void mpdjNotesProgram(int program);
 
 // Timing correct (TC button, 2026-11-14): on = live REC puts hits on the
 // nearest row and writes no micromove; off = micromoves recorded. Starts

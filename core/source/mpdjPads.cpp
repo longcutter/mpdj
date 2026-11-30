@@ -637,8 +637,24 @@ int mpdjNotesNote(int pad)
     return note > 127 ? 127 : note;
 }
 
+static int s_notesProgram = -1; // v1 item 1c
+
+void mpdjNotesProgram(int program)
+{
+    s_notesProgram = program >= 0 && program < kProgramSlots ? program : -1;
+}
+
 bool mpdjNotesSource(strPadSlot* out)
 {
+    if (s_notesProgram >= 0)
+    {
+        // v1 item 1c: the program open on a program screen, on its track
+        out->program = (uint8_t)s_notesProgram;
+        out->track = mpdjProgramTrack((uint8_t)s_notesProgram);
+        out->note = kPadNoteDefault;
+        out->mode = kPadModeAuto;
+        return true;
+    }
     if (mtConfig.general.notesSource == 1)
     {
         // the title bar's program on the cursor's track
