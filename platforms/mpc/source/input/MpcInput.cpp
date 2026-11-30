@@ -1424,15 +1424,34 @@ void MpcInput::onButton(uint8_t note, bool down)
                 songEditor.mpdjUndo(); // the Song screen's undo (its label is Swing now)
                 break;
             }
-            if (!onPattern)
+            if (mtInterface.isSampleEditorScreenActive())
+            {
+                // v1 (Mike 2026-11-29): the Sample Editor's own Undo (screen button 4, main
+                // screen only); SHIFT+UNDO does nothing here (the editor has one undo step)
+                if (!mpcShift && sampleEditor.screenType == cSampleEditor::enScreenType::mainScreen)
+                    tapButton(interfaceButton3, 1);
                 break;
-            if (mpcShift)
-                newFileManager.redoPattern();
-            else
-                newFileManager.undoPattern();
-            patternEditor.refreshPattern();
-            patternEditor.showPattern();
-            patternEditor.showLength();
+            }
+            // the pattern's undo / redo, on the Pattern screen and (v1, Mike 2026-11-29: a hit
+            // recorded from another screen) every screen without an undo of its own
+            {
+                // off the Pattern screen a popup says it happened (the pattern isn't in view);
+                // "No undo / redo data." comes from the file manager as before
+                static Sequencer::strPattern before;
+                before = *sequencer.getActualPattern();
+                if (mpcShift)
+                    newFileManager.redoPattern();
+                else
+                    newFileManager.undoPattern();
+                if (!onPattern && memcmp(&before, sequencer.getActualPattern(), sizeof before) != 0)
+                    mtPopups.show(0, mpcShift ? "Pattern: redo" : "Pattern: undo");
+            }
+            if (onPattern)
+            {
+                patternEditor.refreshPattern();
+                patternEditor.showPattern();
+                patternEditor.showLength();
+            }
             break;
 
         case Act::TapTempo:
@@ -3900,7 +3919,7 @@ void MpcInput::pollButtonLeds()
     bool rec = onSong ? songEditor.editMode : patternEditor.editMode;
     set(82, when(playing));                                                // PLAY
     set(73, when(rec || sequencer.isRec())); // REC (v1: lit while recording too)
-    set(67, !onPattern ? Lit::NotAvailable : when(noteDown[67]));          // UNDO
+    set(67, when(noteDown[67])); // UNDO (v1: every screen has an undo now)
     set(6, mtInterface.isSampleEditorScreenActive() ? Lit::ActiveRed       // SAMPLE EDIT
            : when(mtInterface.isSamplePlayerScreenActive()));
     set(2, when(mtInterface.isInstrumentParamsScreenActive() || mtInterface.isPadAssignScreenActive())); // PROGRAM EDIT
