@@ -1296,6 +1296,23 @@ void MpcInput::onButton(uint8_t note, bool down)
                 }
                 if (mtInterface.isPadAssignScreenActive())
                 {
+                    // v1 (Mike 2026-11-29, option A): open the program of the pad selected
+                    // here. It used to open the last program picked anywhere (often the Program
+                    // Loader's cursor slot); an empty one sent the editor on to the Program
+                    // Loader, whose PROGRAM EDIT came back here: a loop. A pad with no program,
+                    // or an empty slot, stays here with a popup
+                    int pad = padAssign.selectedPad();
+                    const strPadSlot* p = padSlot(pad);
+                    if (!p || p->program == kPadNoProgram || programType(p->program) == kProgramEmpty)
+                    {
+                        static char msg[48]; // the popup keeps the pointer
+                        char name[4];
+                        padName(pad, name);
+                        snprintf(msg, sizeof msg, "%s has no sample: BROWSE to load one", name);
+                        mtPopups.show(0, msg);
+                        break;
+                    }
+                    mtProject.values.lastUsedInstrument = p->program;
                     // The editor reopens on its last mode (it used to come back on the
                     // envelopes after one round): always start on Parameters
                     instrumentEditor.mode = isMidiInstrument(mtProject.values.lastUsedInstrument) ? mtInstEditModeMidi
