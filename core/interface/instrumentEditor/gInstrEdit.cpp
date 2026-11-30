@@ -356,10 +356,10 @@ void cInstrumentEditor::showTitleBar()
             }
             else
             {
-                label = "Program Parameters 1/2";
+                label = "Program Parameters"; // MPDJ (Mike 2026-11-29): no page numbers
             }
             break;
-        case mtInstEditModeEnv: label = "Program Automation 2/2"; break;
+        case mtInstEditModeEnv: label = "Program Automation"; break;
         case mtInstEditModeMidi:
             label = "MIDI Program Parameters";
             songTimer.hide();

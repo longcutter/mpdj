@@ -713,7 +713,7 @@ void cSampleEditor::showStaticPopupCommonWindow()
     }
     else
     {
-        strcpy(paramsScreenLabel, "Sample Editor 1/2");
+        strcpy(paramsScreenLabel, "Sample Editor"); // MPDJ (Mike 2026-11-29): no page number
     }
 
     showTitleBar(paramsScreenLabel);

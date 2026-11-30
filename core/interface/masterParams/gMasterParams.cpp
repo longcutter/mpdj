@@ -268,7 +268,7 @@ void cMasterParams::showMasterScreen()
     }
 
     titleBar->show();
-    titleBar->setTitle("Master 1/4"); // MPDJ: two track mixer pages
+    titleBar->setTitle("Master"); // MPDJ (Mike 2026-11-29): no page numbers
 
     display.setControlText(label[0], "Volume");
     display.setControlText(label[1], "Reverb");
@@ -1358,7 +1358,7 @@ void cMasterParams::showMixerScreen()
 
     titleBar->show();
     // MPDJ (step 5a-4): page 1 = tracks 1-8, page 2 = tracks 9-16
-    titleBar->setTitle(mixerPage == 0 ? "Track Mixer 1-8  2/4" : "Track Mixer 9-16  3/4");
+    titleBar->setTitle(mixerPage == 0 ? "Track Mixer 1-8" : "Track Mixer 9-16");
 
     if (isSolo)
     {
@@ -1423,7 +1423,7 @@ void cMasterParams::showMixerDelayReverbScreen()
     display.setControlHide(saturationList);
 
     titleBar->show();
-    titleBar->setTitle("Global Mixer 4/4");
+    titleBar->setTitle("Global Mixer");
 
     char* mixerLabelFormat = (char*)"%s";
 

@@ -25,7 +25,7 @@ constexpr uint8_t generalMenuGroupCount = 9;
 #elif defined(PLATFORM_MPC) // no USB group (USB storage / USB audio are Tracker+ hardware)
 constexpr uint8_t baseMenuGroupCount = MPDJ_QLINK_MODE4 ? 8 : 7; // + Display (2026-11-16), + Q-Links while mode 4 is on
 constexpr uint8_t projectMenuGroupCount = 10;
-constexpr uint8_t generalMenuGroupCount = 29; // MPC list: 29 items (+ Performance pads 2026-11-29) (+ Take length, Take goes to, Step volume 2026-11-28) (+ Track header 2026-11-18) (+ Pad colors, Pad default color 2026-11-16) (+ Capture to 2026-11-16) (Display brightness moved to Display 2026-11-16) (no Radio region / Pads brightness since the Config clean-up; + Pattern view, 8-track column 2026-11-16); must equal the items below, extra items are silently dropped
+constexpr uint8_t generalMenuGroupCount = 28; // MPC list: 28 items (+ Performance pads, - Pads preview 2026-11-29) (+ Take length, Take goes to, Step volume 2026-11-28) (+ Track header 2026-11-18) (+ Pad colors, Pad default color 2026-11-16) (+ Capture to 2026-11-16) (Display brightness moved to Display 2026-11-16) (no Radio region / Pads brightness since the Config clean-up; + Pattern view, 8-track column 2026-11-16); must equal the items below, extra items are silently dropped
 #elif defined(PLATFORM_IMX)
 constexpr uint8_t baseMenuGroupCount = 7;
 constexpr uint8_t projectMenuGroupCount = 10;
@@ -160,11 +160,13 @@ const strItemTypeListText setupTapFlash{ &mtConfig.general.tapTempoFlash, 3, tap
 cMenuItem melButtonLights(menuGeneral, "Button lights", buttonLightsDesc, menuTypeItemListText, &setupButtonLights);
 cMenuItem melTapFlash(menuGeneral, "Tap tempo flash", tapFlashDesc, menuTypeItemListText, &setupTapFlash);
 #endif
+#ifndef PLATFORM_MPC // MPDJ (v1 item 1d): the pads play the pad map on every screen, no 4x12 grid to preview
 cMenuItem melPadPreview(menuGeneral,
                         "Pads preview",
                         padsPrevDesc,
                         menuTypeItemListText,
                         &setupPadPreviewInPatternEdit);
+#endif
 #endif
 cMenuItem melRecQuantization(menuGeneral,
                              "Recording options",
