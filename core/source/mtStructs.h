@@ -1256,6 +1256,9 @@ struct strMtConfig
         // MPDJ (Mike 2026-11-28): a step's volume is 1 = relative to its program's volume
         // (50 = the program's level; the default), 0 = absolute (the Tracker's rule)
         uint8_t stepVolumeRelative = 1;
+        // MPDJ (v1 item 1, Mike 2026-11-29): Performance screen pads: 0 = the Tracker's FX
+        // rows (default), 1 = the pad map, as on every other screen
+        uint8_t performancePads = 0;
 #endif
     } general;
 

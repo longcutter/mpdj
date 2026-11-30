@@ -50,6 +50,11 @@ class MpcInput
     // screen; elsewhere, in popups, while recording / editing, and in grid
     // mode (16 LEVELS) pads drive the Tracker's 4x12 grid as before
     bool padEngineHere() const;
+    // v1 item 1 (Mike 2026-11-29): the pad map on every other screen without its
+    // own pad job; on Program Edit / Sample Playback / Sample Editor a hit also
+    // makes the pad's program the one being edited
+    bool padMapElsewhere() const;
+    void selectPadProgram(int pad);
     void onRelative(uint8_t cc, uint8_t value);
     void tapButton(int trackerButton, int times);
     void tapWithShift(int trackerButton);

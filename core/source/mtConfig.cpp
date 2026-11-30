@@ -454,6 +454,8 @@ void checkConfig()
         mtConfig.general.takeTrack = 0;
     if (mtConfig.general.stepVolumeRelative > 1)
         mtConfig.general.stepVolumeRelative = 1;
+    if (mtConfig.general.performancePads > 1)
+        mtConfig.general.performancePads = 0;
     if (mtConfig.general.eightViewColumn > 4)
         mtConfig.general.eightViewColumn = 0;
     if (mtConfig.general.screensaver > 1)
@@ -654,6 +656,7 @@ void resetConfig()
     mtConfig.general.takeLength = 0;
     mtConfig.general.takeTrack = 0;
     mtConfig.general.stepVolumeRelative = 1;
+    mtConfig.general.performancePads = 0;
     mtConfig.general.screensaver = 1;
     mtConfig.general.screensaverTime = 2;
     mtConfig.general.screensaverKind = 0;

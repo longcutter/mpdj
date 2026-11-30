@@ -1809,11 +1809,50 @@ bool MpcInput::padEngineHere() const
 {
     return !padGrid && mtInterface.isPatternScreenActive() &&
            mtPopups.getStepPopupState() == stepPopupNone && !mtPopups.isNoteKeyboardPopupActive() &&
-           !patternEditor.fillState &&
            // edit mode: the pad map on every column (Mike 2026-11-15: a pad writes
            // its program on its own track wherever the cursor is; until then the
-           // FX, volume and micromove columns picked values from the 4x12 grid)
-           !cPatternEditor::keyboardManager.getState();
+           // FX, volume and micromove columns picked values from the 4x12 grid).
+           // The naming keyboard no longer takes the pads (v1 item 1, Mike: the pad
+           // map there too; they play, they don't type or write)
+           !patternEditor.fillState;
+}
+
+// v1 item 1: every screen but the Pattern screen (padEngineHere) and the screens with
+// their own pad job: Pad Assign, Track Mute, Turing, the slice page, Performance (FX
+// rows unless Config > General > Performance pads = Pad map), step popups and the note
+// keyboard. The Song screen's pad map (2026-11-22) is now this branch
+bool MpcInput::padMapElsewhere() const
+{
+    if (mtInterface.isPatternScreenActive() || mtInterface.isPadAssignScreenActive() ||
+        mtInterface.isTrackMuteScreenActive() || mtInterface.isTuringScreenActive())
+        return false;
+    if (mtInterface.isSamplePlayerScreenActive() && samplePlayback.mpdjSliceUi())
+        return false;
+    if (mtInterface.isPerformanceModeScreenActive() && !mtConfig.general.performancePads)
+        return false;
+    return mtPopups.getStepPopupState() == stepPopupNone && !mtPopups.isNoteKeyboardPopupActive();
+}
+
+// v1 item 1 (Mike 2026-11-29: as Pad Assign): on Program Edit (Parameters, Effects,
+// Automation), Sample Playback and the Sample Editor a pad hit opens the pad's program
+// there, through the same path as the SHIFT program list (the Tracker's Instrument
+// button held, the program set, released). Not in Notes mode (the pads are notes of the
+// open program). The Sample Editor keeps an edit that isn't applied / undone yet
+void MpcInput::selectPadProgram(int pad)
+{
+    if (!onProgramScreen() || mpdjNotesOn())
+        return;
+    const strPadSlot* p = padSlot(pad);
+    if (!p || p->program == kPadNoProgram || p->program == mtProject.values.lastUsedInstrument)
+        return;
+    if (mtInterface.isSampleEditorScreenActive() && sampleEditor.confirmedDataIsChanged)
+    {
+        mtPopups.show(0, "Apply or undo the edit first");
+        return;
+    }
+    buttons->press(interfaceButtonInstr);
+    mtProject.values.lastUsedInstrument = p->program;
+    buttons->release(interfaceButtonInstr);
 }
 
 // Edit mode (REC + stopped, or REC alone while playing; 5b-4c): the pad's hit
@@ -1932,16 +1971,17 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
             trackMute.padDown(n - 1); // 5e-2: Latch / Momentary
         return;
     }
-    if (down && mtInterface.isSongScreenActive() && !mpcShift)
+    if (down && !mpcShift && padMapElsewhere())
     {
-        // Song screen (Mike 2026-11-22): the selected bank's pads play as on the Pattern
-        // screen's pad map (Notes mode, 16 Levels, the slice layer don't apply here), so
-        // you can play along with the song; live REC writes as there. Was: the Tracker's
-        // 4x12 grid (the first program at the grid's pitches)
+        // v1 item 1 (Mike 2026-11-29; the Song screen since 2026-11-22): the selected
+        // bank's pads play as on the Pattern screen's pad map (Notes mode, 16 Levels, the
+        // slice layer don't apply here), so you can play along; live REC writes as there.
+        // Was: the Tracker's 4x12 grid (the open program at the grid's pitches)
         int n = padNumber(note);
         if (!n)
             return;
         int pad = padIndex(padBank, n);
+        selectPadProgram(pad);
         enginePadHeld[note] = (int8_t)pad;
         lastEngineNote = note;
         bool notes = mpdjNotesOn(), levels = mpdjLevelsOn(), slices = mpdjSliceLayerOn();
@@ -2043,7 +2083,7 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
             mtPopups.show(0, msg);
         else if (sequencer.isRec())
             patternEditor.refreshPattern(); // show the hit just written
-        else if (patternEditor.editMode)
+        else if (patternEditor.editMode && !cPatternEditor::keyboardManager.getState())
             padStepEntry(pad, velocity);
         return;
     }
