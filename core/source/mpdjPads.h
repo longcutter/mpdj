@@ -200,8 +200,9 @@ void mpdjOverdubPoll();                       // UI thread
 // ERASE + pad (5f-3, Mike 2026-11-14): the pad's hits = notes of its program
 // on its track (Notes mode: also its note). Playing: cleared as the playhead
 // reaches them while ERASE and the pad are held (one undo step per ERASE
-// hold); stopped: all of them at once (one undo step). Returns a popup text.
-const char* mpdjErasePadDown(int pad);
+// hold); stopped, or `all` (SHIFT+ERASE + pad, v1 item 2): all of them in the
+// current pattern at once (one undo step). Returns a popup text.
+const char* mpdjErasePadDown(int pad, bool all = false);
 void mpdjErasePadUp(int pad);
 void mpdjEraseEnd(); // ERASE released
 void mpdjEraseTick(int row); // audio thread, before the row plays

@@ -1654,7 +1654,7 @@ static uint32_t erasePack(const strPadSlot& s, bool withNote, int slice = -1)
            (uint32_t)(withNote && s.note >= 0 ? s.note + 1 : 0);
 }
 
-const char* mpdjErasePadDown(int pad)
+const char* mpdjErasePadDown(int pad, bool all)
 {
     if (pad < 0 || pad >= kPads)
         return nullptr;
@@ -1673,7 +1673,7 @@ const char* mpdjErasePadDown(int pad)
         snprintf(name, sizeof name, "Slice %d", pad + 1);
     else
         padName(pad, name);
-    if (sequencer.isPlay())
+    if (sequencer.isPlay() && !all)
     {
         if (!s_eraseUndoStored)
         {

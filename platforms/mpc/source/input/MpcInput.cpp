@@ -1100,6 +1100,36 @@ void MpcInput::onButton(uint8_t note, bool down)
         liveRecHere();
         return;
     }
+    // v1 item 2 (Mike 2026-11-30): Pattern screen in edit mode: ERASE waits for its release
+    // (a tap = the Tracker's Delete, with SHIFT its backspace) unless a pad was hit meanwhile
+    // (ERASE + pad, SHIFT+ERASE + pad). Not while a confirm popup, a step popup or the
+    // naming keyboard takes ERASE. Holding ERASE no longer repeats the delete
+    if (note == kNoteErase && down && mtInterface.isPatternScreenActive() && patternEditor.editMode == 1 &&
+        !(!mpcShift && confirmPopupButton(note, (int)Act::Forward) >= 0) &&
+        mtPopups.getStepPopupState() == stepPopupNone && !cPatternEditor::keyboardManager.getState())
+    {
+        eraseHeldBack = true;
+        eraseUsed = false;
+        eraseShift = mpcShift;
+        if (trace)
+            printf("input: button note %u%s ERASE (held back)\n", note, mpcShift ? " +SHIFT" : "");
+        return;
+    }
+    if (note == kNoteErase && !down && eraseHeldBack)
+    {
+        eraseHeldBack = false;
+        mpdjEraseEnd();
+        if (!eraseUsed && mtInterface.isPatternScreenActive())
+        {
+            bool shiftOn = eraseShift && !buttons->isButtonPressed(interfaceButtonShift);
+            if (shiftOn)
+                buttons->press(interfaceButtonShift); // SHIFT let go before ERASE: still a backspace
+            tapButton(interfaceButtonDelete, 1);
+            if (shiftOn)
+                buttons->release(interfaceButtonShift);
+        }
+        return;
+    }
     if (down && note == kNotePlayStart && samplerHeld)
     {
         samplerCombo = true;
@@ -2085,7 +2115,20 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
         {
             int pad = padIndex(padBank, n);
             erasePadHeld[note & 127] = (int8_t)pad;
-            if (mpdjEraseClears())
+            eraseUsed = true; // an edit-mode ERASE held back does no delete on its release
+            if (mpcShift)
+            {
+                // v1 item 2 (Mike 2026-11-27): SHIFT+ERASE + pad = all of the pad's hits in
+                // the current pattern at once, playing or stopped; one UNDO
+                if (const char* msg = mpdjErasePadDown(pad, true))
+                {
+                    patternEditor.refreshPattern(); // the hits go at once: show it
+                    mtPopups.show(0, msg);
+                    if (trace)
+                        printf("input: %s\n", msg);
+                }
+            }
+            else if (mpdjEraseClears())
             {
                 // v1 item 2 (Mike 2026-11-27): stopped = clear the pad's assignment; the pad
                 // goes dark, its program and hits stay. UNDO: Pad Assign's, and the Pattern
@@ -2110,7 +2153,11 @@ void MpcInput::onPad(uint8_t note, bool down, uint8_t velocity)
                     printf("input: %s%s%s\n", msg, line2 ? " / " : "", line2 ? line2 : "");
             }
             else if (const char* msg = mpdjErasePadDown(pad))
+            {
+                if (!sequencer.isPlay())
+                    patternEditor.refreshPattern(); // Notes mode / slice layer, stopped: at once
                 mtPopups.show(0, msg);
+            }
         }
         return;
     }

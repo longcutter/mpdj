@@ -278,6 +278,10 @@ class MpcInput
     // Pattern screen's next UNDO (then SHIFT+UNDO) takes it back while the pattern and the
     // pad map are as they were. 0 none, 1 = UNDO undoes it, 2 = SHIFT+UNDO redoes it
     uint32_t padClearSerial = 0;
+    // v1 item 2 (Mike 2026-11-30): in edit mode the Pattern screen's ERASE / SHIFT+ERASE
+    // (the Tracker's Delete / backspace) act on the release, and only when no pad was hit
+    // while ERASE was held, so ERASE + pad doesn't delete the cursor cell / a row first
+    bool eraseHeldBack = false, eraseUsed = false, eraseShift = false;
     uint8_t padClearState = 0;
     bool padClearPatternSame();
     void padClearRemember();
