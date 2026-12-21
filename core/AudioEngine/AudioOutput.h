@@ -39,11 +39,16 @@ class AudioOutput
     AudioMux limiterSidechainMux;
 #else
     AudioMux limiterSidechainMux[OutputChannels::kChannelsCount];
-    UsbOutputStream usbOutput;
 #endif
     AudioEffectLimiter limiter[OutputChannels::kChannelsCount];
-    AudioOutputStream outputStream;
     AudioMixer<FinalMixInputs::kFinalMixerSize> finalMixer[OutputChannels::kChannelsCount];
+    // MPDJ (CE 1.1, upstream a431324): AudioStream::update_all runs objects in the order
+    // they were constructed, so the output streams must come after the final mixer, or
+    // they send the previous block's mix (one 128-frame block, ~2.9 ms, of extra latency).
+    AudioOutputStream outputStream;
+#ifdef PLATFORM_IMX
+    UsbOutputStream usbOutput;
+#endif
     std::vector<AudioConnection*> connections;
 };
 
